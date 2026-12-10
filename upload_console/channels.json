@@ -5,11 +5,24 @@
     "playlist": "시니어생활팁재생목록",
     "folder": "D:\\big21\\vibe-coding\\YOUTUBE-SHORT-MAKE\\01.시니어생활팁\\2.숏폼업로드용",
     "title_prefix": "[시니어 필독] ",
-    "tags": ["시니어정보탐정", "시니어생활팁", "AI사용법", "스마트폰사용법", "시니어", "ai", "클로드", "스마트폰"],
+    "tags": [
+      "시니어정보탐정",
+      "시니어생활팁",
+      "AI사용법",
+      "스마트폰사용법",
+      "시니어",
+      "ai",
+      "클로드",
+      "스마트폰"
+    ],
     "time_text": "오후 6:00",
     "supported": true,
-    "old_logs": ["tools/browser_bg/shorts_upload_log_senior.json", "tools/browser_bg/shorts_upload_log.json"],
-    "old_meta": ["tools/browser_bg/shorts_meta_senior.json"]
+    "old_logs": [
+      "tools/browser_bg/shorts_upload_log_senior.json"
+    ],
+    "old_meta": [
+      "tools/browser_bg/shorts_meta_senior.json"
+    ]
   },
   "ai": {
     "name": "AI바이브생활팁",
@@ -17,11 +30,52 @@
     "playlist": "AI바이브생활팁",
     "folder": "D:\\big21\\vibe-coding\\YOUTUBE-SHORT-MAKE\\02.AI바이브생활팁\\2.숏폼업로드용",
     "title_prefix": "",
-    "tags": ["클로드", "클로드코드", "업무자동화", "ai자동화", "claude", "ai 직원 만들기"],
-    "time_text": "오후 6:00",
-    "supported": false,
-    "unsupported_reason": "이 채널은 스튜디오가 영어 화면이고 설정 순서가 달라 1단계에서는 업로드 어댑터를 만들지 않았다. 폴더 검사·중복 검사·일정 계획까지만 쓸 수 있다. 업로드는 tools/browser_bg/yt_upload_shorts_ai.py 를 쓴다.",
-    "old_logs": ["tools/browser_bg/shorts_upload_log_ai.json", "tools/browser_bg/shorts_upload_log.json"],
-    "old_meta": ["tools/browser_bg/shorts_meta_ai.json"]
+    "tags": [
+      "클로드",
+      "클로드코드",
+      "업무자동화",
+      "ai자동화",
+      "claude",
+      "ai 직원 만들기"
+    ],
+    "time_text": "6:00 PM",
+    "supported": true,
+    "old_logs": [
+      "tools/browser_bg/shorts_upload_log_ai.json",
+      "tools/browser_bg/shorts_upload_log.json"
+    ],
+    "old_meta": [
+      "tools/browser_bg/shorts_meta_ai.json"
+    ],
+    "lang": "en",
+    "thumb_default": 0.2,
+    "folder_note": "이 PC에는 폴더가 없을 수 있음(다른 PC 기준 경로)",
+    "upload_dates": {
+      "3편_08": "2026-12-02",
+      "4편_01": "2026-12-02",
+      "4편_02": "2026-12-02",
+      "4편_03": "2026-12-02",
+      "4편_04": "2026-12-02",
+      "4편_05": "2026-12-02",
+      "4편_06": "2026-12-02",
+      "4편_07": "2026-12-02",
+      "4편_08": "2026-12-02",
+      "5편_01": "2026-12-02",
+      "5편_02": "2026-12-02",
+      "5편_03": "2026-12-02",
+      "5편_04": "2026-12-02",
+      "5편_05": "2026-12-02",
+      "5편_06": "2026-12-08",
+      "5편_07": "2026-12-08",
+      "5편_08": "2026-12-08",
+      "6편_01": "2026-12-08",
+      "6편_02": "2026-12-08",
+      "6편_03": "2026-12-08",
+      "6편_04": "2026-12-08",
+      "6편_05": "2026-12-08",
+      "6편_06": "2026-12-08",
+      "6편_07": "2026-12-08"
+    },
+    "upload_dates_note": "업로드한 날(날짜만). 출처: .claude/skills/shorts-upload-ai/SKILL.md 의 일정표(2026-12-08 기준)"
   }
 }

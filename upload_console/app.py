@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import db, rules, scan, worker
+from . import db, history, rules, scan, worker
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = db.ROOT
@@ -85,6 +85,12 @@ def state():
             'items': db.items(c, k), 'known_count': len(db.known_for(c, k)),
         }
     return out
+
+
+@app.get('/api/{channel}/history')
+def api_history(channel: str):
+    ch = ch_or_404(channel)
+    return {'rows': history.build(db.connect(), channel, ch, ROOT)}
 
 
 @app.post('/api/{channel}/scan')

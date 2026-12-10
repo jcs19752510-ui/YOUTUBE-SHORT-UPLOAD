@@ -174,8 +174,61 @@ class AppFlowTest(unittest.TestCase):
         self.assertEqual(noheader.post('/api/senior/scan').status_code, 403)
 
     def test_unsupported_channel_cannot_upload(self):
-        # 채널 설정에서 지원 안 함(ai) → 작업자가 실행 전에 거부해야 함(여기서는 설정만 확인)
-        self.assertFalse(self.worker.CFG['ai']['supported'])
+        # 설정에서 supported=false 인 채널은 작업자가 실행 전에 거부해야 한다
+        cfg = self.worker.CFG['ai']
+        self.assertTrue(cfg['supported'])
+        self.assertEqual(cfg['lang'], 'en')
+        self.assertEqual(cfg['time_text'], '6:00 PM')
+
+
+
+class EnglishStudioTest(unittest.TestCase):
+    def test_date_text_en(self):
+        from upload_console import rules
+        self.assertEqual(rules.date_text('2026-12-31', 'en'), 'Dec 31, 2026')
+        self.assertEqual(rules.date_text('2027-01-05', 'ko'), '2027. 1. 5.')
+
+    def test_busy_dates_english(self):
+        from upload_console import studio
+        vids = [{'kind': 'short', 'id': 'a', 'vis': 'Scheduled', 'date': 'Dec 31, 2026'},
+                {'kind': 'long', 'id': 'b', 'vis': 'Private', 'date': 'Dec 30, 2026'},
+                {'kind': 'short', 'id': 'c', 'vis': 'Public', 'date': 'Dec 5, 2026'}]
+        self.assertEqual(studio.busy_dates(vids, '2026-12-06'), {'2026-12-31': ['a']})
+        with self.assertRaises(SystemExit):
+            studio.busy_dates([{'kind': 'short', 'id': 'x', 'vis': 'Public', 'date': '???'}], '0000-00-00')
+
+
+class HistoryTest(unittest.TestCase):
+    def test_parse_schedule(self):
+        from upload_console.history import parse_schedule as p
+        self.assertEqual(p('Dec 21, 2026 6:00 PM'), '2026-12-21 18:00')
+        self.assertEqual(p('2026. 12. 7. 오후 6:00'), '2026-12-07 18:00')
+        self.assertEqual(p('2027. 2. 12. 오전 6:00'), '2027-02-12 06:00')
+        self.assertEqual(p('Dec 1, 2026 12:00 AM'), '2026-12-01 00:00')
+        self.assertEqual(p('예약 | 날짜 | 2026. 12. 9. | 시간'), '2026-12-09')
+        self.assertIsNone(p('알 수 없음'))
+        self.assertIsNone(p(None))
+
+    def test_build_from_real_logs(self):
+        import json
+        from upload_console import db, history
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        cfg = json.load(open(os.path.join(root, 'upload_console', 'channels.json'), encoding='utf-8'))
+        old = (db.DATA, db.DB_PATH)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as d:
+            db.DATA = d; db.DB_PATH = os.path.join(d, 't.db')
+            c = db.connect()
+            self.addCleanup(lambda: setattr(db, 'DATA', old[0]) or setattr(db, 'DB_PATH', old[1]))
+            ai = history.build(c, 'ai', cfg['ai'], root)
+            self.assertGreaterEqual(len(ai), 10)
+            self.assertEqual({r['uploaded_at'] for r in ai if r['key'] == '4편_01'}, {'2026-12-02'})
+            self.assertTrue(all(r['video_id'] for r in ai))
+            self.assertEqual(len({r['video_id'] for r in ai}), len(ai))
+            self.assertTrue(all(r['scheduled_at'] or r['note'] for r in ai))
+            sen = history.build(c, 'senior', cfg['senior'], root)
+            self.assertFalse(any('AI바이브생활팁' in r['file'] for r in sen))
+            self.assertGreaterEqual(len(sen), 40)
+            c.close()
 
 
 if __name__ == '__main__':

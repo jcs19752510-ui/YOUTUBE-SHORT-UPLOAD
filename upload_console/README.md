@@ -48,3 +48,12 @@ python -m unittest discover -s upload_console/tests -t . -v
 ## 구성
 
 `app.py` 서버/API · `worker.py` 별도 프로세스 작업자 · `studio.py` 스튜디오 조작 · `rules.py` 규칙(순수 함수) · `scan.py` 폴더 스캔 · `db.py` SQLite · `channels.json` 채널 설정 · `static/index.html` 화면
+
+
+## 업로드 이력 (2026-12-11)
+- 채널 탭의 "업로드 이력 보기": 이전 도구 기록 + 콘솔로 올린 기록을 예약(공개) 일시 순으로 보여 준다. `GET /api/{채널}/history`.
+- 업로드 처리 일시: 콘솔로 올린 건 시각까지 기록. 이전 도구 기록은 시각이 없어 AI채널만 날짜(12-02, 12-08, SKILL 일정표 기준)를 `channels.json` 의 `upload_dates` 로 넣었고, 시니어는 '기록 없음'.
+
+## AI바이브생활팁 (영어 화면) 지원
+- `studio.py` 가 영어 화면 문구(Scheduled, Edit draft, 'of N' 개수, 'Dec 31, 2026' 날짜)도 읽는다. 채널 설정 `lang: en`, `time_text: 6:00 PM`.
+- 실제 업로드는 아직 시험 전이다(시험에 쓸 새 AI 숏츠 파일과 전용 Chrome 로그인이 필요).

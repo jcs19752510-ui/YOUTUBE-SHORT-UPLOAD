@@ -55,6 +55,10 @@ def connect():
     c.row_factory = sqlite3.Row
     c.execute('PRAGMA journal_mode=WAL')
     c.executescript(SCHEMA)
+    cols = {r[1] for r in c.execute('PRAGMA table_info(items)')}
+    if 'uploaded_at' not in cols:  # 예전 DB에는 업로드 처리 시각 열이 없다
+        c.execute('ALTER TABLE items ADD COLUMN uploaded_at REAL')
+        c.commit()
     return c
 
 

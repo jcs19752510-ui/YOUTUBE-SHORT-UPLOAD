@@ -89,6 +89,16 @@ def media_flags(info: dict, age_sec: float) -> list:
     return f
 
 
+def date_text_en(iso: str) -> str:
+    """'2026-12-31' -> 'Dec 31, 2026' (스튜디오 영어 화면 형식)"""
+    d = dt.date.fromisoformat(iso)
+    return f"{['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month - 1]} {d.day}, {d.year}"
+
+
+def date_text(iso: str, lang: str = 'ko') -> str:
+    return date_text_en(iso) if lang == 'en' else date_text_ko(iso)
+
+
 def date_text_ko(iso: str) -> str:
     """'2027-01-29' -> '2027. 1. 29.' (스튜디오 한국어 화면 형식)"""
     d = dt.date.fromisoformat(iso)

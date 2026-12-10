@@ -45,7 +45,7 @@
   <pre id="log" hidden></pre>
 </main>
 <script>
-let S = null, cur = 'senior', jobId = null, timer = null;
+let S = null, cur = 'senior', view = 'work', H = {}, jobId = null, timer = null;
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -66,10 +66,28 @@ async function load() {
   render();
 }
 
+async function showHistory() {
+  const r = await api(`/api/${cur}/history`); H[cur] = r.rows; renderHistory();
+}
+function renderHistory() {
+  const rows = H[cur] || [], v = S.channels[cur];
+  const done = rows.filter(r => r.uploaded_at).length;
+  $('#panel').innerHTML = `<div class="bar"><button class="act" id="back">← 작업 화면</button>
+    <b>${esc(v.name)} 업로드 이력 ${rows.length}건</b>
+    <span class="muted">예약(공개) 일시 순 · 이전 도구로 올린 영상은 업로드 처리 시각이 기록되지 않아 '기록 없음'으로 표시됩니다 (콘솔로 올린 ${done}건은 시각 기록됨)</span></div>
+    <table><thead><tr><th>#</th><th>예약(공개) 일시</th><th>업로드 처리 일시</th><th>제목 / 파일</th><th>영상</th><th>출처</th></tr></thead><tbody>
+    ${rows.map((r, n) => `<tr><td>${n + 1}</td><td>${esc(r.scheduled_at || r.note || '기록에 없음')}</td><td>${esc(r.uploaded_at || '기록 없음')}</td>
+      <td><b>${esc(r.title || '')}</b><div class="muted">${esc(r.file || '')}</div></td>
+      <td><a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.video_id)}</a></td><td>${esc(r.source)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">이력이 없습니다.</td></tr>'}
+    </tbody></table>`;
+  $('#back').onclick = () => { view = 'work'; render(); };
+}
+
 function render() {
   $('#tabs').innerHTML = Object.entries(S.channels).map(([k, v]) =>
     `<button class="${k === cur ? 'on' : ''}" data-k="${k}">${esc(v.name)} (${v.items.filter(i => i.status !== 'excluded' && i.status !== 'duplicate').length})</button>`).join('');
-  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { cur = b.dataset.k; render(); });
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { cur = b.dataset.k; view = 'work'; render(); });
+  if (view === 'hist') { renderHistory(); return; }
   const v = S.channels[cur], busyJob = !!S.job;
   const approved = v.items.filter(i => i.status === 'approved').length;
   const sched = v.items.filter(i => i.status === 'scheduled' && !i.thumbnail_done).length;
@@ -81,6 +99,7 @@ function render() {
     ${v.supported ? '' : `<div class="banner">${esc(v.unsupported_reason)}</div>`}
     <div class="banner">규칙: <b>하루에 영상 1개만</b> 예약 · 이미 올린 영상은 올리지 않음(파일 내용·이름 대조) · 실제 업로드는 승인한 항목만 · <b>요청 전에는 업로드 버튼을 누르지 않기</b></div>
     <div class="bar">
+      <button class="act" id="hist">업로드 이력 보기</button>
       <button class="act" id="scan">① 폴더 스캔</button>
       <button class="act" id="snap" ${busyJob ? 'disabled' : ''}>② 채널 일정 읽기</button>
       <span>③ 시작일 <input type="date" id="start" value="${today}"></span>
@@ -91,6 +110,7 @@ function render() {
     </div>
     <table><thead><tr><th>파일</th><th>제목 / 설명 / 태그</th><th>예약일</th><th>상태</th><th></th></tr></thead>
     <tbody>${v.items.map(row).join('') || '<tr><td colspan="5" class="muted">항목이 없습니다. ① 폴더 스캔을 누르세요.</td></tr>'}</tbody></table>`;
+  $('#hist').onclick = () => guard(async () => { view = 'hist'; await showHistory(); });
   $('#scan').onclick = () => guard(async () => { const r = await api(`/api/${cur}/scan`, {}); say(`스캔: 새 파일 ${r.added || 0}개 (중복 ${r.duplicates || 0}) · 이전 기록 ${r.known_imported ?? 0}건 가져옴 ${r.error || ''}`); });
   $('#snap').onclick = () => guard(() => startJob('snapshot', false));
   $('#plan').onclick = () => guard(async () => { const r = await api(`/api/${cur}/plan`, {start: $('#start').value}); say(`일정 ${r.planned}개: ${r.first || '-'} ~ ${r.last || '-'}`); });

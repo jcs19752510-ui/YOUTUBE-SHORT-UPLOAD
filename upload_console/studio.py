@@ -57,7 +57,7 @@ def list_videos(pg, ch):
                     break
             pg.wait_for_timeout(6000)
         # 목록을 빠짐없이 읽었는지 확인 (날짜 중복 검사에 쓰므로)
-        total = re.search(r'([\d,]+)개 중', foot())
+        total = re.search(r'([\d,]+)개 중', foot()) or re.search(r'of ([\d,]+)', foot())
         assert total and len(out) - seen == int(total[1].replace(',', '')), f'목록 누락: {len(out) - seen} / {foot()}'
     assert out, '영상 목록을 읽지 못했습니다'
     return out
@@ -67,11 +67,15 @@ def busy_dates(videos, since):
     busy = {}
     for v in videos:
         m = re.match(r'(\d{4})\. (\d{1,2})\. (\d{1,2})\.', v['date'])
-        if not re.search(r'예약|공개', v['vis']) or '비공개' == v['vis']:
+        if not re.search(r'예약|공개|Scheduled|Public|Unlisted', v['vis']) or v['vis'] in ('비공개', 'Private'):
             continue
-        if not m:
-            raise SystemExit(f'날짜를 읽지 못해 중단: {v}')
-        d = dt.date(*map(int, m.groups())).isoformat()
+        if m:
+            d = dt.date(*map(int, m.groups())).isoformat()
+        else:  # 영어 화면: 'Dec 21, 2026'
+            try:
+                d = dt.datetime.strptime(v['date'], '%b %d, %Y').date().isoformat()
+            except ValueError:
+                raise SystemExit(f'날짜를 읽지 못해 중단: {v}')
         if d >= since:
             busy.setdefault(d, []).append(v['id'])
     return busy
@@ -152,10 +156,10 @@ def upload_one(ctx, ch, m, res, save):
         pg.wait_for_timeout(3000)
         D.locator('#done-button').click()
         ok = pg.get_by_text(re.compile(r'(동영상 예약됨|Video scheduled)'))
-        notice = pg.locator('tp-yt-paper-dialog').filter(has_text='아직 동영상 검사 중')
+        notice = pg.locator('tp-yt-paper-dialog').filter(has_text=re.compile(r'(아직 동영상 검사 중|still checking|checks are still)', re.I))
         for _ in range(15):
             pg.wait_for_timeout(2000)
-            btn = notice.last.get_by_role('button', name='확인') if notice.count() else None
+            btn = notice.last.get_by_role('button', name=re.compile(r'^(확인|OK|Close)$')) if notice.count() else None
             if btn is not None and btn.count() and btn.first.is_visible():
                 btn.first.click(); res['checking_notice'] = True  # 검사 중 안내: 게시일 전에 다시 확인
                 pg.wait_for_timeout(5000); break
@@ -167,7 +171,8 @@ def upload_one(ctx, ch, m, res, save):
             for _ in range(25):
                 goto(chk, f"https://studio.youtube.com/video/{res['video_id']}/edit", 9000)
                 body = chk.inner_text('body')
-                if '초안 수정' not in body and '예약됨' in [x.strip() for x in body.splitlines()]:
+                lines = [x.strip() for x in body.splitlines()]
+                if not any(x in body for x in ('초안 수정', 'Edit draft')) and ('예약됨' in lines or 'Scheduled' in lines):
                     break
                 chk.wait_for_timeout(27000)
             else:

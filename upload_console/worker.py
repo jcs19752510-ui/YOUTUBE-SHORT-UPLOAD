@@ -57,7 +57,7 @@ def take_snapshot(ctx, channel):
 
 def to_meta(it, ch):
     return {'file': it['path'], 'title': it['title'], 'description': it['description'], 'tags': it['tags'],
-            'schedule_date': it['schedule_date'], 'schedule_date_text': rules.date_text_ko(it['schedule_date']),
+            'schedule_date': it['schedule_date'], 'schedule_date_text': rules.date_text(it['schedule_date'], ch.get('lang', 'ko')),
             'schedule_time_text': ch['time_text'], 'thumb_at': it['thumb_at']}
 
 
@@ -129,7 +129,7 @@ def main():
                     db.update(c, it['id'], status='failed', error=str(e)[:300], video_id=res.get('video_id'), link=res.get('link'))
                     raise SystemExit(f"중단: {it['name']} 실패 — {str(e)[:300]}  (스튜디오에 초안이 남았는지 확인하세요)")
                 db.update(c, it['id'], status='scheduled', error=None, video_id=res['video_id'], link=res.get('link'),
-                          checking_notice=int(bool(res.get('checking_notice'))))
+                          checking_notice=int(bool(res.get('checking_notice'))), uploaded_at=time.time())
                 db.add_known(c, channel, it['name'], it['md5'], res['video_id'], 'console')
                 busy.add(it['schedule_date'])
                 print(it['name'], res['video_id'], res.get('schedule'), flush=True)
