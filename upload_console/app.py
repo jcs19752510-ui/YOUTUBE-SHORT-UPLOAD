@@ -1,6 +1,6 @@
 """로컬 업로드 콘솔 서버. 내 PC(127.0.0.1)에서만 접속된다.
 
-실행(저장소 루트): python -m uvicorn upload_console.app:app --host 127.0.0.1 --port 8765   (또는 run.bat)
+실행(저장소 루트): python -m uvicorn upload_console.app:app --host 127.0.0.1 --port 8780   (또는 run.bat)
 """
 import datetime as dt
 import os
@@ -20,7 +20,7 @@ ROOT = db.ROOT
 CFG = worker.CFG
 LOGS = os.path.join(db.DATA, 'logs')
 CHROME = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
-PORT = 8765
+PORT = int(os.environ.get("CONSOLE_PORT", "8780"))  # 8765는 영상 제작 프로그램이 쓰므로 피한다
 
 app = FastAPI(title='숏츠 업로드 콘솔')
 app.mount('/static', StaticFiles(directory=os.path.join(HERE, 'static')), name='static')
@@ -29,6 +29,9 @@ app.mount('/static', StaticFiles(directory=os.path.join(HERE, 'static')), name='
 @app.middleware('http')
 async def local_only(request: Request, call_next):
     """다른 웹페이지가 이 서버로 몰래 요청을 보내지 못하게 막는다(변경 요청은 이 화면에서 온 것만)."""
+    host = request.headers.get('host', '').lower()
+    if host not in (f'127.0.0.1:{PORT}', f'localhost:{PORT}'):  # DNS 리바인딩으로 읽어 가는 것도 막는다
+        return JSONResponse({'detail': '허용되지 않은 주소'}, status_code=403)
     if request.method not in ('GET', 'HEAD'):
         origin = request.headers.get('origin', '')
         if origin not in (f'http://127.0.0.1:{PORT}', f'http://localhost:{PORT}') or request.headers.get('x-console') != '1':

@@ -112,7 +112,7 @@ class AppFlowTest(unittest.TestCase):
         make_video(os.path.join(self.vid, 'old_name.mp4'), color='green')      # 이미 올린 이름
         json.dump({'s01': {'video_id': 'OLD123', 'file': 'D:\\x\\old_name.mp4'}}, open(os.path.join(self.tmp, 'old_log.json'), 'w'))
         from fastapi.testclient import TestClient
-        self.cl = TestClient(appmod.app, base_url='http://127.0.0.1:8765', headers={'Origin': 'http://127.0.0.1:8765', 'X-Console': '1'})
+        self.cl = TestClient(appmod.app, base_url='http://127.0.0.1:8780', headers={'Origin': 'http://127.0.0.1:8780', 'X-Console': '1'})
 
     def tearDown(self):
         self.worker.CFG.clear(); self.worker.CFG.update(self.orig)
@@ -168,10 +168,15 @@ class AppFlowTest(unittest.TestCase):
 
     def test_foreign_requests_rejected(self):
         from fastapi.testclient import TestClient
-        bad = TestClient(self.appmod.app, base_url='http://127.0.0.1:8765', headers={'Origin': 'http://evil.example'})
+        bad = TestClient(self.appmod.app, base_url='http://127.0.0.1:8780', headers={'Origin': 'http://evil.example'})
         self.assertEqual(bad.post('/api/senior/scan').status_code, 403)
-        noheader = TestClient(self.appmod.app, base_url='http://127.0.0.1:8765', headers={'Origin': 'http://127.0.0.1:8765'})
+        noheader = TestClient(self.appmod.app, base_url='http://127.0.0.1:8780', headers={'Origin': 'http://127.0.0.1:8780'})
         self.assertEqual(noheader.post('/api/senior/scan').status_code, 403)
+
+    def test_foreign_host_rejected(self):
+        from fastapi.testclient import TestClient
+        evil = TestClient(self.appmod.app, base_url='http://evil.example:8780')
+        self.assertEqual(evil.get('/api/state').status_code, 403)
 
     def test_unsupported_channel_cannot_upload(self):
         # 설정에서 supported=false 인 채널은 작업자가 실행 전에 거부해야 한다
