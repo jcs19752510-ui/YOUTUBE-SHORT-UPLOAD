@@ -1,0 +1,218 @@
+"""로컬 업로드 콘솔 서버. 내 PC(127.0.0.1)에서만 접속된다.
+
+실행(저장소 루트): python -m uvicorn upload_console.app:app --host 127.0.0.1 --port 8765   (또는 run.bat)
+"""
+import datetime as dt
+import os
+import socket
+import subprocess
+import sys
+import time
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import db, rules, scan, worker
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = db.ROOT
+CFG = worker.CFG
+LOGS = os.path.join(db.DATA, 'logs')
+CHROME = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
+PORT = 8765
+
+app = FastAPI(title='숏츠 업로드 콘솔')
+app.mount('/static', StaticFiles(directory=os.path.join(HERE, 'static')), name='static')
+
+
+@app.middleware('http')
+async def local_only(request: Request, call_next):
+    """다른 웹페이지가 이 서버로 몰래 요청을 보내지 못하게 막는다(변경 요청은 이 화면에서 온 것만)."""
+    if request.method not in ('GET', 'HEAD'):
+        origin = request.headers.get('origin', '')
+        if origin not in (f'http://127.0.0.1:{PORT}', f'http://localhost:{PORT}') or request.headers.get('x-console') != '1':
+            return JSONResponse({'detail': '허용되지 않은 요청'}, status_code=403)
+    return await call_next(request)
+
+
+def chrome_up():
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(('127.0.0.1', 9333)) == 0
+
+
+def running_job(c):
+    r = c.execute("SELECT * FROM jobs WHERE status='running' ORDER BY id DESC LIMIT 1").fetchone()
+    if not r:
+        return None
+    j = dict(r)
+    try:
+        os.kill(j['pid'], 0)  # 프로세스가 아직 살아 있는지
+        return j
+    except OSError:
+        c.execute("UPDATE jobs SET status='ended', ended=? WHERE id=?", (time.time(), j['id'])); c.commit()
+        return None
+
+
+def ch_or_404(channel):
+    if channel not in CFG:
+        raise HTTPException(404, '모르는 채널')
+    return CFG[channel]
+
+
+@app.get('/')
+def index():
+    return FileResponse(os.path.join(HERE, 'static', 'index.html'))
+
+
+@app.get('/api/state')
+def state():
+    c = db.connect()
+    out = {'chrome': chrome_up(), 'job': running_job(c), 'channels': {}}
+    for k, v in CFG.items():
+        snap = worker.read_snapshot(k)
+        try:
+            busy = sorted(worker.busy_from(snap['videos'])) if snap else []
+        except SystemExit:  # 날짜를 읽지 못한 영상이 있음: 화면은 열고, 업로드 점검에서 막는다
+            busy = []
+        out['channels'][k] = {
+            'name': v['name'], 'folder': v['folder'], 'supported': v['supported'],
+            'unsupported_reason': v.get('unsupported_reason'), 'time_text': v['time_text'],
+            'folder_exists': os.path.isdir(v['folder']),
+            'snapshot_age_min': round((time.time() - snap['taken']) / 60) if snap else None,
+            'busy_count': len(busy), 'busy_last': busy[-1] if busy else None,
+            'items': db.items(c, k), 'known_count': len(db.known_for(c, k)),
+        }
+    return out
+
+
+@app.post('/api/{channel}/scan')
+def api_scan(channel: str):
+    ch = ch_or_404(channel)
+    c = db.connect()
+    imported = scan.import_old_logs(c, channel, ch, ROOT)
+    res = scan.scan_channel(c, channel, ch)
+    res['known_imported'] = imported
+    return res
+
+
+@app.post('/api/item/{item_id}')
+async def api_item(item_id: int, request: Request):
+    """제목·설명·태그·예약일·썸네일 시각 수정, 또는 action: approve / unapprove / exclude / restore / reset_failed"""
+    body = await request.json()
+    c = db.connect()
+    r = c.execute('SELECT * FROM items WHERE id=?', (item_id,)).fetchone()
+    if not r:
+        raise HTTPException(404)
+    it = db.row_to_dict(r)
+    if it['status'] in ('uploading', 'scheduled'):
+        raise HTTPException(409, '업로드 중이거나 이미 예약된 항목은 바꿀 수 없음')
+    f = {k: body[k] for k in ('title', 'description', 'tags', 'schedule_date', 'thumb_at') if k in body}
+    if 'schedule_date' in f and f['schedule_date'] in ('', None):
+        f['schedule_date'] = None
+    merged = {**it, **f}
+    act = body.get('action')
+    if act == 'approve':
+        probs = rules.validate_meta(merged['title'], merged['description'], merged['tags'])
+        if not merged['schedule_date']:
+            probs.append('예약일이 없음 (먼저 일정 만들기)')
+        if not os.path.exists(it['path']):
+            probs.append('파일이 없음')
+        else:  # 스캔 때의 표시는 낡았을 수 있으니 승인할 때 파일을 다시 검사한다
+            st = os.stat(it['path'])
+            flags = rules.media_flags(scan.probe(it['path']), time.time() - st.st_mtime)
+            f['flags'] = flags
+            if st.st_size != it['size']:
+                probs.append('스캔 뒤에 파일 크기가 바뀜 (제외 후 다시 스캔하세요)')
+            probs += flags
+        if probs:
+            db.update(c, item_id, flags=f.get('flags', it['flags']))
+            raise HTTPException(422, '승인할 수 없음: ' + '; '.join(probs))
+        f['status'] = 'approved'
+    elif act == 'unapprove' and it['status'] == 'approved':
+        f['status'] = 'ready'
+    elif act == 'exclude':
+        f['status'] = 'excluded'
+    elif act == 'restore' and it['status'] in ('excluded', 'duplicate'):
+        f['status'] = 'ready' if it['title'] else 'new'
+        f['note'] = ''
+    elif act == 'reset_failed' and it['status'] == 'failed':
+        f['status'] = 'ready'  # 스튜디오 초안을 확인한 뒤 사용자가 누르는 단추
+        f['error'] = None
+    elif it['status'] in ('new', 'ready') and any(k in f for k in ('title', 'description')):
+        f['status'] = 'ready' if merged['title'].strip() and merged['description'].strip() else 'new'
+    try:
+        db.update(c, item_id, **f)
+    except Exception as e:
+        raise HTTPException(409, f'저장 실패(같은 날 2개 불가 등): {e}')
+    return {'ok': True}
+
+
+@app.post('/api/{channel}/plan')
+async def api_plan(channel: str, request: Request):
+    """예약일이 없는 항목(제외·중복 제외)에 시작일부터 하루 1개씩, 채널에 이미 영상이 있는 날은 건너뛰어 날짜를 붙인다."""
+    ch_or_404(channel)
+    body = await request.json()
+    try:
+        start = dt.date.fromisoformat(body['start'])
+    except Exception:
+        raise HTTPException(422, '시작일 형식은 YYYY-MM-DD')
+    snap = worker.read_snapshot(channel)
+    if not snap:
+        raise HTTPException(409, '먼저 "채널 일정 읽기"를 실행하세요 (이미 영상이 있는 날을 알아야 합니다)')
+    c = db.connect()
+    items = [i for i in db.items(c, channel) if i['status'] in ('new', 'ready', 'approved') and not i['schedule_date']]
+    mine = {i['schedule_date'] for i in db.items(c, channel) if i['schedule_date'] and i['status'] not in ('excluded', 'duplicate')}
+    busy = set(worker.busy_from(snap['videos'])) | mine
+    dates = rules.next_free_dates(start, busy, len(items))
+    for it, d in zip(items, dates):
+        db.update(c, it['id'], schedule_date=d)
+    return {'planned': len(items), 'first': dates[0] if dates else None, 'last': dates[-1] if dates else None}
+
+
+@app.post('/api/{channel}/job')
+async def api_job(channel: str, request: Request):
+    ch_or_404(channel)
+    body = await request.json()
+    kind, real = body['kind'], bool(body.get('real'))
+    if kind not in ('snapshot', 'upload', 'thumb'):
+        raise HTTPException(422, '모르는 작업')
+    c = db.connect()
+    if running_job(c):
+        raise HTTPException(409, '다른 작업이 실행 중')
+    if not chrome_up():
+        raise HTTPException(409, '전용 Chrome(포트 9333)이 꺼져 있음. "전용 Chrome 열기"를 누르고 채널에 로그인하세요')
+    os.makedirs(LOGS, exist_ok=True)
+    cur = c.execute('INSERT INTO jobs(kind,channel,dry_run,status,started) VALUES (?,?,?,?,?)',
+                    (kind, channel, int(not real), 'running', time.time()))
+    jid = cur.lastrowid
+    log = os.path.join(LOGS, f'job_{jid}.log')
+    cmd = [sys.executable, '-X', 'utf8', '-m', 'upload_console.worker', kind, channel] + (['--real'] if real else [])
+    with open(log, 'wb') as lf:
+        proc = subprocess.Popen(cmd, cwd=ROOT, stdout=lf, stderr=subprocess.STDOUT)
+    c.execute('UPDATE jobs SET log_path=?, pid=? WHERE id=?', (log, proc.pid, jid)); c.commit()
+    return {'job': jid}
+
+
+@app.get('/api/job/{jid}/log')
+def job_log(jid: int):
+    c = db.connect()
+    r = c.execute('SELECT * FROM jobs WHERE id=?', (jid,)).fetchone()
+    if not r:
+        raise HTTPException(404)
+    j = dict(r)
+    running_job(c)
+    j = dict(c.execute('SELECT * FROM jobs WHERE id=?', (jid,)).fetchone())
+    text = open(j['log_path'], encoding='utf-8', errors='replace').read() if j['log_path'] and os.path.exists(j['log_path']) else ''
+    return {'status': j['status'], 'text': text[-8000:]}
+
+
+@app.post('/api/chrome/open')
+def chrome_open():
+    """전용 Chrome 창을 띄운다. 로그인은 사용자가 이 창에서 직접 한다."""
+    if chrome_up():
+        return {'ok': True, 'already': True}
+    prof = os.path.join(os.environ.get('LOCALAPPDATA', ''), 'claude_bg_chrome')
+    subprocess.Popen([CHROME, '--remote-debugging-port=9333', f'--user-data-dir={prof}', '--new-window', 'https://studio.youtube.com'])
+    return {'ok': True}

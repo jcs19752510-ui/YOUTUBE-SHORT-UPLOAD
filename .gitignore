@@ -7,3 +7,5 @@
 
 # 배포 금지 표시가 있는 외부 자료 (알파컷 가이드북)
 *.pdf
+upload_console/data/
+__pycache__/

@@ -1,0 +1,27 @@
+{
+  "senior": {
+    "name": "시니어생활팁",
+    "id": "UCz5MoS6OO-wPJCbNbHqYYng",
+    "playlist": "시니어생활팁재생목록",
+    "folder": "D:\\big21\\vibe-coding\\YOUTUBE-SHORT-MAKE\\01.시니어생활팁\\2.숏폼업로드용",
+    "title_prefix": "[시니어 필독] ",
+    "tags": ["시니어정보탐정", "시니어생활팁", "AI사용법", "스마트폰사용법", "시니어", "ai", "클로드", "스마트폰"],
+    "time_text": "오후 6:00",
+    "supported": true,
+    "old_logs": ["tools/browser_bg/shorts_upload_log_senior.json", "tools/browser_bg/shorts_upload_log.json"],
+    "old_meta": ["tools/browser_bg/shorts_meta_senior.json"]
+  },
+  "ai": {
+    "name": "AI바이브생활팁",
+    "id": "UC-FuPdYYzwCYj2a7uwoTjsw",
+    "playlist": "AI바이브생활팁",
+    "folder": "D:\\big21\\vibe-coding\\YOUTUBE-SHORT-MAKE\\02.AI바이브생활팁\\2.숏폼업로드용",
+    "title_prefix": "",
+    "tags": ["클로드", "클로드코드", "업무자동화", "ai자동화", "claude", "ai 직원 만들기"],
+    "time_text": "오후 6:00",
+    "supported": false,
+    "unsupported_reason": "이 채널은 스튜디오가 영어 화면이고 설정 순서가 달라 1단계에서는 업로드 어댑터를 만들지 않았다. 폴더 검사·중복 검사·일정 계획까지만 쓸 수 있다. 업로드는 tools/browser_bg/yt_upload_shorts_ai.py 를 쓴다.",
+    "old_logs": ["tools/browser_bg/shorts_upload_log_ai.json", "tools/browser_bg/shorts_upload_log.json"],
+    "old_meta": ["tools/browser_bg/shorts_meta_ai.json"]
+  }
+}
