@@ -128,11 +128,31 @@ def main():
                 except Exception as e:
                     db.update(c, it['id'], status='failed', error=str(e)[:300], video_id=res.get('video_id'), link=res.get('link'))
                     raise SystemExit(f"중단: {it['name']} 실패 — {str(e)[:300]}  (스튜디오에 초안이 남았는지 확인하세요)")
+                notes = []
+                if res.get('subtitles') == 'pending':
+                    notes.append('자막 대기(자동 자막 생성 전): 나중에 [자막 완료] 실행')
+                notes += [f'후처리 확인 필요 — {e}' for e in res.get('post_errors', [])]
                 db.update(c, it['id'], status='scheduled', error=None, video_id=res['video_id'], link=res.get('link'),
-                          checking_notice=int(bool(res.get('checking_notice'))), uploaded_at=time.time())
+                          checking_notice=int(bool(res.get('checking_notice'))), uploaded_at=time.time(),
+                          subtitles_done=int(res.get('subtitles') == 'done'), note='; '.join(notes))
                 db.add_known(c, channel, it['name'], it['md5'], res['video_id'], 'console')
                 busy.add(it['schedule_date'])
                 print(it['name'], res['video_id'], res.get('schedule'), flush=True)
+            return
+        if mode == 'subs':
+            todo = [i for i in db.items(c, channel) if i['status'] == 'scheduled' and not i['subtitles_done'] and i['video_id']]
+            print(f'자막 완료 대상 {len(todo)}개', flush=True)
+            if not real:
+                print('점검만 했습니다.'); return
+            for it in todo:
+                try:
+                    r = studio.publish_subtitles(ctx, it['video_id'])
+                except Exception as e:
+                    print(it['name'], '자막 실패', str(e)[:200], flush=True); continue
+                if r == 'done':
+                    db.update(c, it['id'], subtitles_done=1, note=''); print(it['name'], '자막 완료', flush=True)
+                else:
+                    print(it['name'], '아직 자동 자막이 없음(나중에 다시)', flush=True)
             return
         if mode == 'thumb':
             todo = [i for i in db.items(c, channel) if i['status'] == 'scheduled' and not i['thumbnail_done'] and i['video_id']]

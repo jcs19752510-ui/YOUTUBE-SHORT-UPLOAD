@@ -183,11 +183,18 @@ def upload_one(ctx, ch, m, res, save):
         res['done'] = True
     finally:
         pg.close()
-    ensure_playlist(ctx, ch, res['video_id'])
+    # 영상은 이미 예약됐다. 아래 후처리는 실패해도 영상 상태를 '실패'로 바꾸지 않고 결과만 남긴다.
+    post_errors = res.setdefault('post_errors', [])
+    steps = [('재생목록', lambda: ensure_playlist(ctx, ch, res['video_id']))]
     if ch.get('finish_related_latest_long'):
-        res['related'] = set_related_latest_long(ctx, res['video_id'])
+        steps.append(('관련 동영상', lambda: res.__setitem__('related', set_related_latest_long(ctx, res['video_id']))))
     if ch.get('finish_subtitles_done'):
-        res['subtitles'] = publish_subtitles(ctx, res['video_id'])
+        steps.append(('자막', lambda: res.__setitem__('subtitles', publish_subtitles(ctx, res['video_id']))))
+    for name, fn in steps:
+        try:
+            fn()
+        except Exception as e:
+            post_errors.append(f'{name}: {str(e)[:120]}')
 
 
 def playlist_shown(pg):
@@ -279,6 +286,12 @@ def publish_subtitles(ctx, vid):
         center(pg, trg); pg.wait_for_timeout(9000)
         done = pg.get_by_role('button', name=re.compile(r'^(Done|완료)$'))
         assert done.count(), '자막 편집 창이 열리지 않음'
+        for _ in range(6):  # 갓 올린 영상은 자동 자막이 아직 없어 완료 버튼이 꺼져 있다
+            if done.last.is_enabled():
+                break
+            pg.wait_for_timeout(5000)
+        else:
+            return 'pending'  # 자동 자막 생성 대기: 나중에 '자막 완료' 작업으로 다시 한다
         done.last.click(); pg.wait_for_timeout(6000)
         for _ in range(10):  # 확인 창이 뜨면 게시/확인을 누른다
             c = pg.locator('tp-yt-paper-dialog:visible, ytcp-dialog:visible').get_by_role('button', name=re.compile(r'^(Publish|게시|Confirm|확인|OK)$'))

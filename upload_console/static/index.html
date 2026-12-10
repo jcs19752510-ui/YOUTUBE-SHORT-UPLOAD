@@ -90,6 +90,7 @@ function render() {
   if (view === 'hist') { renderHistory(); return; }
   const v = S.channels[cur], busyJob = !!S.job;
   const approved = v.items.filter(i => i.status === 'approved').length;
+  const subsTodo = v.items.filter(i => i.status === 'scheduled' && !i.subtitles_done && v.name.includes('AI')).length;
   const sched = v.items.filter(i => i.status === 'scheduled' && !i.thumbnail_done).length;
   const snap = v.snapshot_age_min == null ? '아직 읽지 않음' : `${v.snapshot_age_min}분 전 (영상이 있는 날 ${v.busy_count}일, 마지막 ${v.busy_last || '-'})`;
   const today = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
@@ -106,6 +107,7 @@ function render() {
       <button class="act" id="plan">일정 만들기</button>
       <button class="act" id="dry" ${busyJob || !v.supported ? 'disabled' : ''}>④ 업로드 점검만 (${approved}개 승인됨)</button>
       <button class="act real" id="real" ${busyJob || !v.supported || !approved ? 'disabled' : ''}>⑤ 실제 업로드 (${approved}개)</button>
+      <button class="act" id="subs" ${busyJob || !v.supported || !subsTodo ? 'disabled' : ''}>자막 완료 (${subsTodo}개)</button>
       <button class="act" id="thumb" ${busyJob || !v.supported || !sched ? 'disabled' : ''}>썸네일 설정 (${sched}개)</button>
     </div>
     <table><thead><tr><th>파일</th><th>제목 / 설명 / 태그</th><th>예약일</th><th>상태</th><th></th></tr></thead>
@@ -115,6 +117,7 @@ function render() {
   $('#snap').onclick = () => guard(() => startJob('snapshot', false));
   $('#plan').onclick = () => guard(async () => { const r = await api(`/api/${cur}/plan`, {start: $('#start').value}); say(`일정 ${r.planned}개: ${r.first || '-'} ~ ${r.last || '-'}`); });
   $('#dry').onclick = () => guard(() => startJob('upload', false));
+  $('#subs').onclick = () => guard(() => startJob('subs', true));
   $('#thumb').onclick = () => guard(() => startJob('thumb', true));
   $('#real').onclick = () => {
     const list = v.items.filter(i => i.status === 'approved').map(i => `${i.schedule_date}  ${i.title}`).join('\n');

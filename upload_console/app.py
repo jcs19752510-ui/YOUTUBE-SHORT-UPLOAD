@@ -182,7 +182,7 @@ async def api_job(channel: str, request: Request):
     ch_or_404(channel)
     body = await request.json()
     kind, real = body['kind'], bool(body.get('real'))
-    if kind not in ('snapshot', 'upload', 'thumb'):
+    if kind not in ('snapshot', 'upload', 'thumb', 'subs'):
         raise HTTPException(422, '모르는 작업')
     c = db.connect()
     if running_job(c):
