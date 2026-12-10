@@ -21,7 +21,8 @@ D:\big21\vibe-coding\YOUTUBE-SHORT-UPLOAD\01.시니어생활팁\2.롱폼-업로�
 
 ## 방법
 
-1. 내부 브라우저에서는 파일이 저장되지 않았다(2026-12-09 확인). **전용 Chrome**을 써야 하며, 쓰기 전에 사용자에게 허락받는다. 이전 허락을 다음 작업에 그대로 쓰지 않는다.
+1. **내부 브라우저로 받는다**(2026-12-11 확인, 사용자 지시: 전용 Chrome 창을 띄우지 않는다). Studio 콘텐츠 목록에서 해당 영상 행의 ⋮ → "오프라인 저장"을 누르면 `C:\Users\jcs19\Downloads\`에 저장되며, 파일이 나타나기까지 시간이 걸리니 바로 없다고 판단하지 말고 잠시 뒤 다시 찾는다. 행 메뉴는 JS로 `ytcp-video-row` 안 `ytcp-icon-button[aria-label="옵션"]`을 클릭해 연 뒤 메뉴 항목을 실제 클릭한다. 채널은 `youtube.com/channel_switcher`에서 고른다. 받은 파일은 아래 폴더로 옮긴다.
+   (예전 `download.py`의 전용 Chrome 방식은 쓰지 않는다.)
 
    ```powershell
    Start-Process "C:\Program Files\Google\Chrome\Application\chrome.exe" -ArgumentList "--remote-debugging-port=9333","--user-data-dir=$env:LOCALAPPDATA\claude_bg_chrome","--new-window","https://studio.youtube.com/channel/UCz5MoS6OO-wPJCbNbHqYYng/videos/upload"

@@ -39,5 +39,15 @@ class RenderTest(unittest.TestCase):
         self.assertIn('overlay=0:368', fc)
 
 
+    def test_write_meta_roundtrip_and_validation(self):
+        import json
+        with tempfile.TemporaryDirectory() as d:
+            v = os.path.join(d, 'a.mp4')
+            side = render.write_meta(v, '제목', '설명', ['태그'])
+            self.assertEqual(json.load(open(side, encoding='utf-8'))['title'], '제목')
+            with self.assertRaises(ValueError):
+                render.write_meta(v, '', '설명', [])
+
+
 if __name__ == '__main__':
     unittest.main()

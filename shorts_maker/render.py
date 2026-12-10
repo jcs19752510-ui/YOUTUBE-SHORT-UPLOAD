@@ -138,6 +138,17 @@ def render_short(template, source, segments, title_lines, desc_lines, out, previ
     return info
 
 
+def write_meta(video_path, title, description, tags):
+    from upload_console.rules import validate_meta
+    probs = validate_meta(title, description, tags)
+    if probs:
+        raise ValueError('메타 오류: ' + '; '.join(probs))
+    side = os.path.splitext(video_path)[0] + '.meta.json'
+    with open(side, 'w', encoding='utf-8') as f:
+        json.dump({'title': title, 'description': description, 'tags': tags}, f, ensure_ascii=False, indent=2)
+    return side
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--template', default='senior')
@@ -147,11 +158,16 @@ def main():
     ap.add_argument('--desc', default='', help='설명 줄들을 | 로 구분')
     ap.add_argument('--out', required=True)
     ap.add_argument('--preview-only', action='store_true')
+    ap.add_argument('--meta-title', help='업로드 제목. 주면 영상 옆에 .meta.json 을 함께 만든다(업로드 콘솔이 읽음)')
+    ap.add_argument('--meta-desc', default='', help='업로드 설명(타임스탬프 등). 줄바꿈은 \\n')
+    ap.add_argument('--meta-tags', default='', help='쉼표로 구분한 태그')
     a = ap.parse_args()
     segs = [tuple(float(x) for x in s.split('-')) for s in a.seg]
     if not a.preview_only and not (a.source and segs):
         ap.error('--source 와 --seg 가 필요합니다')
     info = render_short(a.template, a.source, segs, a.title.split('|'), [x for x in a.desc.split('|') if x], a.out, a.preview_only)
+    if a.meta_title and not a.preview_only:
+        write_meta(a.out, a.meta_title, a.meta_desc.replace('\\n', '\n'), [t.strip() for t in a.meta_tags.split(',') if t.strip()])
     print('완료', a.out, info)
 
 
