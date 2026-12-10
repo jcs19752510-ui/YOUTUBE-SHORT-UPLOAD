@@ -184,6 +184,10 @@ def upload_one(ctx, ch, m, res, save):
     finally:
         pg.close()
     ensure_playlist(ctx, ch, res['video_id'])
+    if ch.get('finish_related_latest_long'):
+        res['related'] = set_related_latest_long(ctx, res['video_id'])
+    if ch.get('finish_subtitles_done'):
+        res['subtitles'] = publish_subtitles(ctx, res['video_id'])
 
 
 def playlist_shown(pg):
@@ -216,6 +220,77 @@ def ensure_playlist(ctx, ch, vid):
         raise AssertionError(f'재생목록 지정 실패(표시: {playlist_shown(pg)!r})')
     finally:
         pg.close()
+
+def _open_detail(ctx, vid, wait=15000):
+    pg = ctx.new_page(); pg.set_viewport_size({'width': 1500, 'height': 1200})
+    goto(pg, f'https://studio.youtube.com/video/{vid}/edit', wait)
+    return pg
+
+
+RELATED_LABEL = re.compile(r'^(Related video|관련 동영상)$')
+
+
+def related_shown(pg):
+    """상세 화면 오른쪽 '관련 동영상' 칸에 표시된 영상 제목(없으면 '')."""
+    return pg.evaluate("""()=>{const l=[...document.querySelectorAll('ytcp-video-metadata-editor-sidepanel *')]
+      .find(e=>e.children.length==0 && /^(Related video|관련 동영상)$/.test((e.innerText||'').trim()));
+      if(!l) return '';
+      let n=l; for(let i=0;i<6 && n;i++){ n=n.parentElement; const t=(n&&n.innerText||'').split('\\n').map(x=>x.trim()).filter(Boolean);
+        if(t.length>=2) return t.filter(x=>!/^(Related video|관련 동영상)$/.test(x))[0]||''; }
+      return ''}""")
+
+
+def set_related_latest_long(ctx, vid):
+    """관련 동영상을 '특정 동영상 선택' 창의 맨 앞(가장 최근 롱폼)으로 지정하고 저장한 뒤 새로 불러 확인한다. 제목을 돌려준다."""
+    pg = _open_detail(ctx, vid)
+    try:
+        lab = pg.locator('ytcp-video-metadata-editor-sidepanel').get_by_text(RELATED_LABEL).first
+        center(pg, lab); pg.wait_for_timeout(3500)
+        cards = pg.locator('ytcp-video-pick-dialog ytcp-entity-card')
+        cards.first.wait_for(timeout=20000)
+        title = cards.first.get_attribute('aria-label').rsplit(', ', 1)[0]
+        if cards.first.get_attribute('aria-label').endswith('Not selected') or '선택' in cards.first.get_attribute('aria-label'):
+            cards.first.click(); pg.wait_for_timeout(2500)
+        # 창이 아직 열려 있으면 확인 버튼(Save/저장/Done/완료)을 누른다
+        dlg = pg.locator('ytcp-video-pick-dialog')
+        if dlg.count() and dlg.first.is_visible():
+            b = dlg.first.get_by_role('button', name=re.compile(r'^(Save|저장|Done|완료|Select|선택)$'))
+            if b.count():
+                b.last.click(); pg.wait_for_timeout(2500)
+        sv = pg.get_by_role('button', name=re.compile(r'^(Save|저장)$')).first
+        if sv.is_enabled():
+            sv.click(); pg.wait_for_timeout(8000)
+    finally:
+        pg.close()
+    chk = _open_detail(ctx, vid)
+    try:
+        shown = related_shown(chk)
+    finally:
+        chk.close()
+    assert shown and (title.startswith(shown.rstrip('…. ')) or shown.startswith(title[:20])), f'관련 동영상 지정 실패(표시: {shown!r}, 기대: {title!r})'
+    return title
+
+
+def publish_subtitles(ctx, vid):
+    """자막(자동 생성 한국어) 편집 창을 열어 '완료/Done'을 누른다. 창이 닫히고 저장 오류가 없어야 성공."""
+    pg = _open_detail(ctx, vid)
+    try:
+        trg = pg.locator('ytcp-text-dropdown-trigger.classic-studio-editors-links').filter(has_text=re.compile(r'(Subtitles|자막)')).first
+        center(pg, trg); pg.wait_for_timeout(9000)
+        done = pg.get_by_role('button', name=re.compile(r'^(Done|완료)$'))
+        assert done.count(), '자막 편집 창이 열리지 않음'
+        done.last.click(); pg.wait_for_timeout(6000)
+        for _ in range(10):  # 확인 창이 뜨면 게시/확인을 누른다
+            c = pg.locator('tp-yt-paper-dialog:visible, ytcp-dialog:visible').get_by_role('button', name=re.compile(r'^(Publish|게시|Confirm|확인|OK)$'))
+            if c.count():
+                c.last.click(); pg.wait_for_timeout(4000)
+            else:
+                break
+        assert not pg.get_by_role('button', name=re.compile(r'^(Done|완료)$')).count() or not pg.locator('ytcp-caption-editor, ytcp-sub-editor').count(), '자막 편집 창이 닫히지 않음'
+        return 'done'
+    finally:
+        pg.close()
+
 
 def set_thumb(ctx, m, vid):
     jpg = os.path.join(tempfile.gettempdir(), f'thumb_{vid}.jpg')

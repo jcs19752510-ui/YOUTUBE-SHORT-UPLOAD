@@ -75,6 +75,8 @@
       "6편_06": "2026-12-08",
       "6편_07": "2026-12-08"
     },
-    "upload_dates_note": "업로드한 날(날짜만). 출처: .claude/skills/shorts-upload-ai/SKILL.md 의 일정표(2026-12-08 기준)"
+    "upload_dates_note": "업로드한 날(날짜만). 출처: .claude/skills/shorts-upload-ai/SKILL.md 의 일정표(2026-12-08 기준)",
+    "finish_related_latest_long": true,
+    "finish_subtitles_done": true
   }
 }
