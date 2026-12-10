@@ -292,6 +292,31 @@ def publish_subtitles(ctx, vid):
         pg.close()
 
 
+def _norm(t):
+    return re.sub(r'\s+', ' ', t or '').strip()
+
+
+def set_description(ctx, vid, text):
+    """올라간 영상의 설명을 text 로 바꾸고 저장한 뒤, 새로 불러 같은지 확인한다."""
+    pg = _open_detail(ctx, vid)
+    try:
+        box = pg.locator('#description-textarea #textbox').first
+        center(pg, box); pg.wait_for_timeout(800)
+        pg.keyboard.press('Control+a'); pg.keyboard.press('Delete')
+        pg.keyboard.insert_text(text); pg.wait_for_timeout(1500)
+        sv = pg.get_by_role('button', name=re.compile(r'^(Save|저장)$')).first
+        assert sv.is_enabled(), '설명을 바꿨지만 저장 버튼이 켜지지 않음'
+        sv.click(); pg.wait_for_timeout(8000)
+    finally:
+        pg.close()
+    chk = _open_detail(ctx, vid)
+    try:
+        got = chk.locator('#description-textarea #textbox').first.inner_text()
+    finally:
+        chk.close()
+    assert _norm(got) == _norm(text), '설명 저장 확인 실패(다시 불러온 내용이 다름)'
+
+
 def set_thumb(ctx, m, vid):
     jpg = os.path.join(tempfile.gettempdir(), f'thumb_{vid}.jpg')
     subprocess.run(['ffmpeg', '-v', 'error', '-y', '-ss', str(m.get('thumb_at', 0)), '-i', m['file'], '-frames:v', '1', '-q:v', '3', jpg], check=True)
