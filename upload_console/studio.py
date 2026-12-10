@@ -110,7 +110,8 @@ def upload_one(ctx, ch, m, res, save):
         row = PD.locator('li, label').filter(has_text=PLAYLIST).first
         center(pg, row.locator('ytcp-checkbox-lit, tp-yt-paper-checkbox, [role=checkbox]').first, 12); pg.wait_for_timeout(800)
         center(pg, PD.locator('ytcp-button').filter(has_text=re.compile(r'^(Done|완료)$')).first); pg.wait_for_timeout(1500)
-        assert PLAYLIST in D.locator('ytcp-video-metadata-playlists').first.inner_text(), '재생목록 선택 실패'
+        shown = D.locator('ytcp-video-metadata-playlists .dropdown-trigger-text').first.inner_text().strip()
+        assert shown == PLAYLIST, f'재생목록 선택 실패(표시: {shown!r})'  # 선택 창의 목록 이름이 아니라 선택된 값 표시줄을 본다
         tg = D.locator('#toggle-button').first
         for _ in range(4):
             if tg.inner_text().strip() in ('Show less', '간략히 보기', '간략히'):
@@ -180,6 +181,39 @@ def upload_one(ctx, ch, m, res, save):
         finally:
             chk.close()
         res['done'] = True
+    finally:
+        pg.close()
+    ensure_playlist(ctx, ch, res['video_id'])
+
+
+def playlist_shown(pg):
+    t = pg.locator('ytcp-video-metadata-playlists .dropdown-trigger-text')
+    return t.first.inner_text().strip() if t.count() else ''
+
+
+def ensure_playlist(ctx, ch, vid):
+    """상세 화면을 새로 불러 재생목록이 실제로 들어갔는지 확인하고, 비어 있으면 지정해 저장한 뒤 다시 확인한다."""
+    PLAYLIST = ch['playlist']
+    pg = ctx.new_page(); pg.set_viewport_size({'width': 1500, 'height': 1200})
+    try:
+        for attempt in range(2):
+            goto(pg, f'https://studio.youtube.com/video/{vid}/edit', 15000)
+            if playlist_shown(pg) == PLAYLIST:
+                return
+            if attempt == 1:
+                break
+            el = pg.locator('ytcp-video-metadata-playlists').first
+            center(pg, el); pg.wait_for_timeout(2000)
+            PD = pg.locator('ytcp-playlist-dialog')
+            row = PD.locator('li, label').filter(has_text=PLAYLIST).first
+            box = row.locator('ytcp-checkbox-lit, tp-yt-paper-checkbox, [role=checkbox]').first
+            if box.get_attribute('aria-checked') != 'true':
+                center(pg, box, 12); pg.wait_for_timeout(800)
+            center(pg, PD.locator('ytcp-button').filter(has_text=re.compile(r'^(Done|완료)$')).first); pg.wait_for_timeout(1500)
+            sv = pg.get_by_role('button', name=re.compile(r'^(Save|저장)$')).first
+            assert sv.is_enabled(), '재생목록을 골랐지만 저장 버튼이 켜지지 않음'
+            sv.click(); pg.wait_for_timeout(8000)
+        raise AssertionError(f'재생목록 지정 실패(표시: {playlist_shown(pg)!r})')
     finally:
         pg.close()
 
