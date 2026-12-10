@@ -1,0 +1,249 @@
+{
+ "s01": {
+  "key": "s01",
+  "video_id": "OZCcmDVmv0o",
+  "status": "done",
+  "after": "태그된 제품 5개 (Studio에서 확인)"
+ },
+ "s02": {
+  "key": "s02",
+  "video_id": "xoG_pdgM-HI",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s03": {
+  "key": "s03",
+  "video_id": "dE6fmTvd7rY",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s04": {
+  "key": "s04",
+  "video_id": "TmKrtPXTfaY",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s05": {
+  "key": "s05",
+  "video_id": "r_vKgCtMOPE",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s06": {
+  "key": "s06",
+  "video_id": "l_J7SbVKLVE",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s07": {
+  "key": "s07",
+  "video_id": "gG8g5v3kKcU",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s08": {
+  "key": "s08",
+  "video_id": "ShxJpXKDPW0",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s09": {
+  "key": "s09",
+  "video_id": "nzI_z99cAqQ",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s10": {
+  "key": "s10",
+  "video_id": "aX29UJtIbTU",
+  "before": "태그된 제품 5개",
+  "status": "already_tagged"
+ },
+ "s11": {
+  "key": "s11",
+  "video_id": "DwLN-Gb0G0k",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s12": {
+  "key": "s12",
+  "video_id": "1q4dnUrUfTs",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s13": {
+  "key": "s13",
+  "video_id": "vjBouth85-M",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s14": {
+  "key": "s14",
+  "video_id": "dBZY0bmx-6M",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s15": {
+  "key": "s15",
+  "video_id": "S08HsPGK8bo",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s16": {
+  "key": "s16",
+  "video_id": "LgvbJEuSycM",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s17": {
+  "key": "s17",
+  "video_id": "JJzmcrbYe9g",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s18": {
+  "key": "s18",
+  "video_id": "p1midHEwhYk",
+  "before": "태그된 제품 5개",
+  "status": "already_tagged"
+ },
+ "s19": {
+  "key": "s19",
+  "video_id": "wr66R5-plR8",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s20": {
+  "key": "s20",
+  "video_id": "EVN9HqIQ2t4",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s21": {
+  "key": "s21",
+  "video_id": "fI6CDfKcgRs",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s22": {
+  "key": "s22",
+  "video_id": "9mX2-3mQoDg",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s23": {
+  "key": "s23",
+  "video_id": "WYd5WQefr5A",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s24": {
+  "key": "s24",
+  "video_id": "mUkrkj-YggI",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s25": {
+  "key": "s25",
+  "video_id": "p1HgoQKxZEc",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s26": {
+  "key": "s26",
+  "video_id": "-K1eCw4calw",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s27": {
+  "key": "s27",
+  "video_id": "QUBbsJoDBlI",
+  "before": "제품",
+  "added": 5,
+  "dialog_text_has_5": true,
+  "after": "태그된 제품 5개, 태그된 제품 목록 및 작업 접기",
+  "status": "done"
+ },
+ "s28": {
+  "key": "s28",
+  "video_id": "Z-_5uhx1cVE",
+  "before": "제품",
+  "missing": [
+   "Samsung Galaxy 12gb",
+   "Samsung Galaxy S23 Fe 8gb/256gb 6.4"
+  ],
+  "added": 3,
+  "dialog_text_has_5": false,
+  "after": "태그된 제품 3개, 태그된 제품 목록 및 작업 접기",
+  "status": "check"
+ }
+}
