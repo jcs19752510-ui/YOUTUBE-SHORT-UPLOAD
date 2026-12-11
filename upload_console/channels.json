@@ -22,7 +22,9 @@
     ],
     "old_meta": [
       "tools/browser_bg/shorts_meta_senior.json"
-    ]
+    ],
+    "finish_related_latest_long": true,
+    "finish_subtitles_done": true
   },
   "ai": {
     "name": "AI바이브생활팁",

@@ -9,6 +9,7 @@
 import ctypes
 import json
 import os
+import re
 import sys
 import time
 
@@ -40,6 +41,15 @@ def read_snapshot(channel):
 def busy_from(videos, since='0000-00-00'):
     from . import studio
     return studio.busy_dates(videos, since)
+
+
+def latest_long_id(vids):
+    """채널 목록에서 공개된 롱폼 중 가장 최근 것의 ID. 없으면 None."""
+    def key(v):
+        m = re.findall(r'\d+', v.get('date') or '')
+        return tuple(int(x) for x in m[:3]) if len(m) >= 3 else (0, 0, 0)
+    longs = [v for v in vids if v.get('kind') == 'long' and v.get('vis') in ('공개', 'Public')]
+    return max(longs, key=key)['id'] if longs else None
 
 
 def take_snapshot(ctx, channel):
@@ -114,6 +124,8 @@ def main():
             print(f'점검 통과: {len(todo)}개, 예약일 ' + ', '.join(i['schedule_date'] for i in todo), flush=True)
             if not real:
                 print('점검만 했습니다(실제 업로드는 하지 않음).'); return
+            ch = {**ch, 'latest_long_id': latest_long_id(vids)}  # 관련 동영상으로 쓸 최근 발행 롱폼
+            print('관련 동영상 대상(최근 롱폼):', ch['latest_long_id'], flush=True)
             for it in todo:
                 db.update(c, it['id'], status='uploading', error=None)
                 res = {}

@@ -187,6 +187,17 @@ class AppFlowTest(unittest.TestCase):
 
 
 
+class LatestLongTest(unittest.TestCase):
+    def test_latest_long_id(self):
+        from upload_console import worker
+        v = [{'kind': 'short', 'id': 's', 'vis': '공개', 'date': '2026. 12. 11.'},
+             {'kind': 'long', 'id': 'old', 'vis': '공개', 'date': '2025. 11. 22.'},
+             {'kind': 'long', 'id': 'new', 'vis': '공개', 'date': '2026. 4. 23.'},
+             {'kind': 'long', 'id': 'sched', 'vis': '예약됨', 'date': '2027. 1. 1.'}]
+        self.assertEqual(worker.latest_long_id(v), 'new')
+        self.assertIsNone(worker.latest_long_id([v[0]]))
+
+
 class PidAliveTest(unittest.TestCase):
     def test_pid_alive(self):
         import subprocess, sys

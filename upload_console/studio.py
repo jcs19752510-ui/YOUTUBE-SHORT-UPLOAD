@@ -187,7 +187,7 @@ def upload_one(ctx, ch, m, res, save):
     post_errors = res.setdefault('post_errors', [])
     steps = [('재생목록', lambda: ensure_playlist(ctx, ch, res['video_id']))]
     if ch.get('finish_related_latest_long'):
-        steps.append(('관련 동영상', lambda: res.__setitem__('related', set_related_latest_long(ctx, res['video_id']))))
+        steps.append(('관련 동영상', lambda: res.__setitem__('related', set_related_latest_long(ctx, res['video_id'], ch.get('latest_long_id')))))
     if ch.get('finish_subtitles_done'):
         steps.append(('자막', lambda: res.__setitem__('subtitles', publish_subtitles(ctx, res['video_id']))))
     for name, fn in steps:
@@ -247,17 +247,43 @@ def related_shown(pg):
       return ''}""")
 
 
-def set_related_latest_long(ctx, vid):
-    """관련 동영상을 '특정 동영상 선택' 창의 맨 앞(가장 최근 롱폼)으로 지정하고 저장한 뒤 새로 불러 확인한다. 제목을 돌려준다."""
+def video_title(ctx, vid):
+    pg = _open_detail(ctx, vid)
+    try:
+        return pg.locator('#title-textarea #textbox').first.inner_text().strip()
+    finally:
+        pg.close()
+
+
+def set_related_latest_long(ctx, vid, long_id=None):
+    """관련 동영상을 가장 최근 발행된 롱폼으로 지정하고 저장한 뒤 새로 불러 확인한다. 제목을 돌려준다.
+    long_id 가 있으면 그 영상(제목)을 선택 창에서 검색해 고른다. 없으면 창의 맨 앞 카드를 쓴다(숏폼이 더 최신이면 틀리므로 long_id 를 주는 것이 맞다)."""
+    want = video_title(ctx, long_id) if long_id else None
     pg = _open_detail(ctx, vid)
     try:
         lab = pg.locator('ytcp-video-metadata-editor-sidepanel').get_by_text(RELATED_LABEL).first
         center(pg, lab); pg.wait_for_timeout(3500)
         cards = pg.locator('ytcp-video-pick-dialog ytcp-entity-card')
         cards.first.wait_for(timeout=20000)
-        title = cards.first.get_attribute('aria-label').rsplit(', ', 1)[0]
-        if cards.first.get_attribute('aria-label').endswith('Not selected') or '선택' in cards.first.get_attribute('aria-label'):
-            cards.first.click(); pg.wait_for_timeout(2500)
+        if want:
+            box = pg.locator('ytcp-video-pick-dialog input').first
+            box.click(); box.fill(want[:40]); pg.keyboard.press('Enter'); pg.wait_for_timeout(4000)
+            cards = pg.locator('ytcp-video-pick-dialog ytcp-entity-card')
+            hit = None
+            for i in range(cards.count()):
+                lab = cards.nth(i).get_attribute('aria-label') or ''
+                if lab.startswith(want):
+                    hit = cards.nth(i); break
+            assert hit is not None, f'선택 창에서 최신 롱폼을 찾지 못함: {want!r}'
+            title = want
+            if not re.search(r'(Not selected|선택되지 않음)$', hit.get_attribute('aria-label')):
+                pass  # 이미 선택됨
+            else:
+                hit.click(); pg.wait_for_timeout(2500)
+        else:
+            title = cards.first.get_attribute('aria-label').rsplit(', ', 1)[0]
+            if cards.first.get_attribute('aria-label').endswith('Not selected') or '선택' in cards.first.get_attribute('aria-label'):
+                cards.first.click(); pg.wait_for_timeout(2500)
         # 창이 아직 열려 있으면 확인 버튼(Save/저장/Done/완료)을 누른다
         dlg = pg.locator('ytcp-video-pick-dialog')
         if dlg.count() and dlg.first.is_visible():
