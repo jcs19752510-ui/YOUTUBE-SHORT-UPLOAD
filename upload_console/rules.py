@@ -95,6 +95,16 @@ def date_text_en(iso: str) -> str:
     return f"{['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.month - 1]} {d.day}, {d.year}"
 
 
+def time_text(hhmm: str, lang: str = 'ko') -> str:
+    """'10:45' -> '오전 10:45' / '10:45 AM', '18:00' -> '오후 6:00' / '6:00 PM' (스튜디오 시각 형식)"""
+    h, m = (int(x) for x in hhmm.split(':'))
+    assert 0 <= h < 24 and 0 <= m < 60, hhmm
+    h12 = h % 12 or 12
+    if lang == 'en':
+        return f"{h12}:{m:02d} {'AM' if h < 12 else 'PM'}"
+    return f"{'오전' if h < 12 else '오후'} {h12}:{m:02d}"
+
+
 def date_text(iso: str, lang: str = 'ko') -> str:
     return date_text_en(iso) if lang == 'en' else date_text_ko(iso)
 

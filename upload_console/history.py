@@ -68,7 +68,7 @@ def build(c, channel, ch_cfg, root):
         if it['status'] == 'scheduled' and it.get('video_id'):
             r = rows.setdefault(it['video_id'], {'video_id': it['video_id']})
             r.update({'key': r.get('key') or '', 'file': it['name'], 'title': it['title'], 'link': it.get('link') or '',
-                      'scheduled_at': (it['schedule_date'] + ' 18:00') if it['schedule_date'] else r.get('scheduled_at'),
+                      'scheduled_at': (it['schedule_date'] + ' ' + (it.get('schedule_time') or '18:00')) if it['schedule_date'] else r.get('scheduled_at'),
                       'uploaded_at': datetime.datetime.fromtimestamp(it['uploaded_at']).strftime('%Y-%m-%d %H:%M') if it.get('uploaded_at') else None,
                       'source': '콘솔'})
     return sorted(rows.values(), key=lambda r: (r['scheduled_at'] or '9999', r['video_id']))

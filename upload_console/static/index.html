@@ -131,7 +131,7 @@ function collect(id) {
   const g = (n) => document.querySelector(`[data-f="${n}-${id}"]`);
   if (!g('title')) return {};
   return {title: g('title').value, description: g('description').value,
-          tags: g('tags').value.split(',').map(s => s.trim()).filter(Boolean), schedule_date: g('date').value || null};
+          tags: g('tags').value.split(',').map(s => s.trim()).filter(Boolean), schedule_date: g('date').value || null, schedule_time: g('time').value || null};
 }
 const saveRow = (id) => guard(() => api(`/api/item/${id}`, collect(id)));
 
@@ -150,7 +150,7 @@ function row(i) {
   if (i.status === 'failed') btns.push(`<button class="act" data-act="reset_failed" data-id="${i.id}">초안 확인함 → 되돌리기</button>`);
   if (['new', 'ready', 'approved', 'failed'].includes(i.status)) btns.push(`<button class="act" data-act="exclude" data-id="${i.id}">제외</button>`);
   if (['excluded', 'duplicate'].includes(i.status)) btns.push(`<button class="act" data-act="restore" data-id="${i.id}">되살리기</button>`);
-  const date = editable ? `<input type="date" data-f="date-${i.id}" value="${i.schedule_date || ''}">` : esc(i.schedule_date);
+  const date = editable ? `<input type="date" data-f="date-${i.id}" value="${i.schedule_date || ''}"><br><input type="time" data-f="time-${i.id}" value="${i.schedule_time || ''}" title="비우면 채널 기본 시각"><div class="muted">${i.schedule_time ? '' : '기본 시각'}</div>` : esc(i.schedule_date + (i.schedule_time ? ' ' + i.schedule_time : ''));
   return `<tr><td style="width:22%">${esc(i.name)}<div class="muted">${i.duration ? Math.round(i.duration) + '초 · ' + i.width + '×' + i.height : ''}</div>${flags}</td>
     <td>${meta}${i.note ? `<div class="flag">${esc(i.note)}</div>` : ''}${i.error ? `<div class="flag">오류: ${esc(i.error)}</div>` : ''}</td>
     <td>${date}</td><td><span class="st ${i.status}">${i.status}</span>${i.checking_notice ? '<div class="muted">검사 중 안내 떴음</div>' : ''}${i.thumbnail_done ? '<div class="muted">썸네일 ✓</div>' : ''}</td>

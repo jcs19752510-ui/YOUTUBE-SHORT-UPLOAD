@@ -58,7 +58,7 @@ def take_snapshot(ctx, channel):
 def to_meta(it, ch):
     return {'file': it['path'], 'title': it['title'], 'description': it['description'], 'tags': it['tags'],
             'schedule_date': it['schedule_date'], 'schedule_date_text': rules.date_text(it['schedule_date'], ch.get('lang', 'ko')),
-            'schedule_time_text': ch['time_text'], 'thumb_at': it['thumb_at']}
+            'schedule_time_text': rules.time_text(it['schedule_time'], ch.get('lang', 'ko')) if it.get('schedule_time') else ch['time_text'], 'thumb_at': it['thumb_at']}
 
 
 def preflight(c, channel, items, busy):

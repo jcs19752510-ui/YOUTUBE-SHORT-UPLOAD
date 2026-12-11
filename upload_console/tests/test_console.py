@@ -187,6 +187,28 @@ class AppFlowTest(unittest.TestCase):
 
 
 
+class PidAliveTest(unittest.TestCase):
+    def test_pid_alive(self):
+        import subprocess, sys
+        from upload_console.app import pid_alive
+        p = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(2)'])
+        self.assertTrue(pid_alive(p.pid))
+        self.assertTrue(pid_alive(p.pid))  # 확인만으로 프로세스가 죽으면 안 된다
+        p.wait()
+        self.assertFalse(pid_alive(p.pid))
+        self.assertFalse(pid_alive(None))
+
+
+class TimeTextTest(unittest.TestCase):
+    def test_time_text(self):
+        from upload_console import rules
+        self.assertEqual(rules.time_text('10:45'), '오전 10:45')
+        self.assertEqual(rules.time_text('18:00'), '오후 6:00')
+        self.assertEqual(rules.time_text('00:05'), '오전 12:05')
+        self.assertEqual(rules.time_text('10:45', 'en'), '10:45 AM')
+        self.assertEqual(rules.time_text('12:00', 'en'), '12:00 PM')
+
+
 class EnglishStudioTest(unittest.TestCase):
     def test_date_text_en(self):
         from upload_console import rules

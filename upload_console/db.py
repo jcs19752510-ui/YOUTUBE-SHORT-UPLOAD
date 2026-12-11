@@ -56,7 +56,7 @@ def connect():
     c.execute('PRAGMA journal_mode=WAL')
     c.executescript(SCHEMA)
     cols = {r[1] for r in c.execute('PRAGMA table_info(items)')}
-    for col, ddl in (('uploaded_at', 'REAL'), ('subtitles_done', 'INTEGER NOT NULL DEFAULT 0')):
+    for col, ddl in (('uploaded_at', 'REAL'), ('subtitles_done', 'INTEGER NOT NULL DEFAULT 0'), ('schedule_time', 'TEXT')):
         if col not in cols:  # 예전 DB에 없는 열 추가
             c.execute(f'ALTER TABLE items ADD COLUMN {col} {ddl}')
     c.commit()

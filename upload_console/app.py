@@ -4,6 +4,7 @@
 """
 import datetime as dt
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -45,15 +46,36 @@ def chrome_up():
         return s.connect_ex(('127.0.0.1', 9333)) == 0
 
 
+def pid_alive(pid):
+    """프로세스가 살아 있는지. 윈도우에서 os.kill(pid, 0)은 확인이 아니라 종료를 시도하므로 쓰지 않는다."""
+    if not pid:
+        return False
+    if os.name != 'nt':
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    import ctypes
+    k = ctypes.windll.kernel32
+    h = k.OpenProcess(0x1000, False, int(pid))  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    try:
+        code = ctypes.c_ulong()
+        return bool(k.GetExitCodeProcess(h, ctypes.byref(code))) and code.value == 259  # STILL_ACTIVE
+    finally:
+        k.CloseHandle(h)
+
+
 def running_job(c):
     r = c.execute("SELECT * FROM jobs WHERE status='running' ORDER BY id DESC LIMIT 1").fetchone()
     if not r:
         return None
     j = dict(r)
-    try:
-        os.kill(j['pid'], 0)  # 프로세스가 아직 살아 있는지
+    if pid_alive(j['pid']):
         return j
-    except OSError:
+    else:
         c.execute("UPDATE jobs SET status='ended', ended=? WHERE id=?", (time.time(), j['id'])); c.commit()
         return None
 
@@ -117,7 +139,11 @@ async def api_item(item_id: int, request: Request):
     it = db.row_to_dict(r)
     if it['status'] in ('uploading', 'scheduled'):
         raise HTTPException(409, '업로드 중이거나 이미 예약된 항목은 바꿀 수 없음')
-    f = {k: body[k] for k in ('title', 'description', 'tags', 'schedule_date', 'thumb_at') if k in body}
+    f = {k: body[k] for k in ('title', 'description', 'tags', 'schedule_date', 'schedule_time', 'thumb_at') if k in body}
+    if 'schedule_time' in f and f['schedule_time'] in ('', None):
+        f['schedule_time'] = None
+    elif 'schedule_time' in f and not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', str(f['schedule_time'])):
+        raise HTTPException(422, '시각은 HH:MM 형식(예: 10:45)')
     if 'schedule_date' in f and f['schedule_date'] in ('', None):
         f['schedule_date'] = None
     merged = {**it, **f}
