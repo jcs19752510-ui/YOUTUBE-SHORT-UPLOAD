@@ -1,6 +1,6 @@
 """로컬 업로드 콘솔 서버. 내 PC(127.0.0.1)에서만 접속된다.
 
-실행(저장소 루트): python -m uvicorn upload_console.app:app --host 127.0.0.1 --port 8780   (또는 run.bat)
+실행(저장소 루트): python -m uvicorn upload_console.app:app --host 127.0.0.1 --port 18780   (또는 run.bat)
 """
 import datetime as dt
 import os
@@ -20,7 +20,7 @@ ROOT = db.ROOT
 CFG = worker.CFG
 LOGS = os.path.join(db.DATA, 'logs')
 CHROME = r'C:\Program Files\Google\Chrome\Application\chrome.exe'
-PORT = int(os.environ.get("CONSOLE_PORT", "8780"))  # 8765는 영상 제작 프로그램이 쓰므로 피한다
+PORT = int(os.environ.get("CONSOLE_PORT", "18780"))  # 8765(제작 프로그램)·8753~8852(윈도우 예약 구간)는 피한다
 
 app = FastAPI(title='숏츠 업로드 콘솔')
 app.mount('/static', StaticFiles(directory=os.path.join(HERE, 'static')), name='static')
