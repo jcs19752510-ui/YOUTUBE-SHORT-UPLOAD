@@ -187,6 +187,18 @@ class AppFlowTest(unittest.TestCase):
 
 
 
+class DraftTest(unittest.TestCase):
+    def test_normalize_and_check(self):
+        from upload_console import draft
+        d = draft.normalize_desc('00:03 처음\n\n00:20 다음')
+        self.assertTrue(d.startswith('00:00 처음'))
+        self.assertEqual(draft.check_desc('senior', d, 60), [])
+        self.assertTrue(draft.check_desc('senior', '00:00 가 #태그', 60))
+        self.assertTrue(draft.check_desc('senior', '00:00 가\n\n00:90 나', 60))
+        t, de = draft.parse_reply('설명 {"title": "제목", "description": "00:00 가"} 끝')
+        self.assertEqual((t, de), ('제목', '00:00 가'))
+
+
 class LatestLongTest(unittest.TestCase):
     def test_latest_long_id(self):
         from upload_console import worker

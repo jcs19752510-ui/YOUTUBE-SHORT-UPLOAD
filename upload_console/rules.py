@@ -12,14 +12,15 @@ SHORTS_MAX_SEC = 180
 RECENT_WRITE_SEC = 60
 
 
-def next_free_dates(start: dt.date, busy: set, count: int) -> list:
-    """start 이후 busy(이미 공개·예약된 날짜, 'YYYY-MM-DD')를 피해 하루씩 count개 날짜를 돌려준다."""
+def next_free_dates(start: dt.date, busy: set, count: int, step: int = 1) -> list:
+    """start 이후 busy(이미 공개·예약된 날짜, 'YYYY-MM-DD')를 피해 step 일 간격으로 count개 날짜를 돌려준다."""
+    step = max(1, int(step))
     out, d = [], start
     while len(out) < count:
         iso = d.isoformat()
         if iso not in busy:
             out.append(iso)
-        d += dt.timedelta(days=1)
+        d += dt.timedelta(days=step)
     return out
 
 

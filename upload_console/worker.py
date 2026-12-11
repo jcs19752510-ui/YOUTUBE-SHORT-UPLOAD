@@ -151,6 +151,21 @@ def main():
                 busy.add(it['schedule_date'])
                 print(it['name'], res['video_id'], res.get('schedule'), flush=True)
             return
+        if mode == 'draft':
+            from . import draft
+            todo = [i for i in db.items(c, channel) if i['status'] in ('new', 'ready') and not ((i['title'] or '').strip() and (i['description'] or '').strip())]
+            print(f'제목·설명 자동 작성 대상 {len(todo)}개', flush=True)
+            ok = 0
+            for it in todo:
+                print(it['name'], flush=True)
+                try:
+                    if draft.write_item(c, it, ch, channel, log=lambda m: print(m, flush=True)):
+                        ok += 1
+                        print('  작성됨', flush=True)
+                except Exception as e:
+                    print('  실패:', str(e)[:200], flush=True)
+            print(f'완료: {ok}/{len(todo)}개 작성', flush=True)
+            return
         if mode == 'subs':
             todo = [i for i in db.items(c, channel) if i['status'] == 'scheduled' and not i['subtitles_done'] and i['video_id']]
             print(f'자막 완료 대상 {len(todo)}개', flush=True)

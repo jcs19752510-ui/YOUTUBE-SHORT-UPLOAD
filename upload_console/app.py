@@ -88,7 +88,7 @@ def ch_or_404(channel):
 
 @app.get('/')
 def index():
-    return FileResponse(os.path.join(HERE, 'static', 'index.html'))
+    return FileResponse(os.path.join(HERE, 'static', 'index.html'), headers={'Cache-Control': 'no-store'})
 
 
 @app.get('/api/state')
@@ -200,9 +200,17 @@ async def api_plan(channel: str, request: Request):
     items = [i for i in db.items(c, channel) if i['status'] in ('new', 'ready', 'approved') and not i['schedule_date']]
     mine = {i['schedule_date'] for i in db.items(c, channel) if i['schedule_date'] and i['status'] not in ('excluded', 'duplicate')}
     busy = set(worker.busy_from(snap['videos'])) | mine
-    dates = rules.next_free_dates(start, busy, len(items))
+    try:
+        step = int(body.get('interval') or 1)
+        assert 1 <= step <= 30
+    except Exception:
+        raise HTTPException(422, '간격은 1~30일')
+    tm = body.get('time') or None
+    if tm and not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', tm):
+        raise HTTPException(422, '시각은 HH:MM 형식')
+    dates = rules.next_free_dates(start, busy, len(items), step)
     for it, d in zip(items, dates):
-        db.update(c, it['id'], schedule_date=d)
+        db.update(c, it['id'], schedule_date=d, schedule_time=tm)
     return {'planned': len(items), 'first': dates[0] if dates else None, 'last': dates[-1] if dates else None}
 
 
@@ -211,7 +219,7 @@ async def api_job(channel: str, request: Request):
     ch_or_404(channel)
     body = await request.json()
     kind, real = body['kind'], bool(body.get('real'))
-    if kind not in ('snapshot', 'upload', 'thumb', 'subs'):
+    if kind not in ('snapshot', 'upload', 'thumb', 'subs', 'draft'):
         raise HTTPException(422, '모르는 작업')
     c = db.connect()
     if running_job(c):

@@ -92,6 +92,8 @@ function render() {
   const approved = v.items.filter(i => i.status === 'approved').length;
   const subsTodo = v.items.filter(i => i.status === 'scheduled' && !i.subtitles_done && v.name.includes('AI')).length;
   const sched = v.items.filter(i => i.status === 'scheduled' && !i.thumbnail_done).length;
+  const draftTodo = v.items.filter(i => ['new', 'ready'].includes(i.status) && !(i.title.trim() && i.description.trim())).length;
+  const readyN = v.items.filter(i => i.status === 'ready' && i.schedule_date).length;
   const snap = v.snapshot_age_min == null ? '아직 읽지 않음' : `${v.snapshot_age_min}분 전 (영상이 있는 날 ${v.busy_count}일, 마지막 ${v.busy_last || '-'})`;
   const today = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   $('#panel').innerHTML = `
@@ -103,8 +105,12 @@ function render() {
       <button class="act" id="hist">업로드 이력 보기</button>
       <button class="act" id="scan">① 폴더 스캔</button>
       <button class="act" id="snap" ${busyJob ? 'disabled' : ''}>② 채널 일정 읽기</button>
-      <span>③ 시작일 <input type="date" id="start" value="${today}"></span>
+      <button class="act" id="draft" ${busyJob || !draftTodo ? 'disabled' : ''}>⓪ 제목·설명 자동 작성 (${draftTodo}개)</button>
+      <span>③ 시작일 <input type="date" id="start" value="${today}"> 간격 <input type="number" id="interval" value="1" min="1" max="30" style="width:3.2em">일
+        시각 <input type="time" id="ptime" title="비우면 채널 기본 시각"></span>
       <button class="act" id="plan">일정 만들기</button>
+      <button class="act" id="apall" ${busyJob || !readyN ? 'disabled' : ''}>전체 승인 (${readyN}개)</button>
+      <button class="act real" id="auto" ${busyJob || !v.supported ? 'disabled' : ''} title="스캔 → 제목·설명 작성 → 일정 읽기 → 일정 만들기 → 전체 승인. 업로드는 하지 않습니다">자동 준비</button>
       <button class="act" id="dry" ${busyJob || !v.supported ? 'disabled' : ''}>④ 업로드 점검만 (${approved}개 승인됨)</button>
       <button class="act real" id="real" ${busyJob || !v.supported || !approved ? 'disabled' : ''}>⑤ 실제 업로드 (${approved}개)</button>
       <button class="act" id="subs" ${busyJob || !v.supported || !subsTodo ? 'disabled' : ''}>자막 완료 (${subsTodo}개)</button>
@@ -115,7 +121,21 @@ function render() {
   $('#hist').onclick = () => guard(async () => { view = 'hist'; await showHistory(); });
   $('#scan').onclick = () => guard(async () => { const r = await api(`/api/${cur}/scan`, {}); say(`스캔: 새 파일 ${r.added || 0}개 (중복 ${r.duplicates || 0}) · 이전 기록 ${r.known_imported ?? 0}건 가져옴 ${r.error || ''}`); });
   $('#snap').onclick = () => guard(() => startJob('snapshot', false));
-  $('#plan').onclick = () => guard(async () => { const r = await api(`/api/${cur}/plan`, {start: $('#start').value}); say(`일정 ${r.planned}개: ${r.first || '-'} ~ ${r.last || '-'}`); });
+  const planArgs = () => ({start: $('#start').value, interval: +$('#interval').value || 1, time: $('#ptime').value || null});
+  $('#plan').onclick = () => guard(async () => { const r = await api(`/api/${cur}/plan`, planArgs()); say(`일정 ${r.planned}개: ${r.first || '-'} ~ ${r.last || '-'}`); });
+  $('#draft').onclick = () => guard(() => startJob('draft', true));
+  $('#apall').onclick = () => guard(approveAll);
+  $('#auto').onclick = () => guard(async () => {
+    if (!confirm('자동 준비를 시작합니다: 폴더 스캔 → 제목·설명 자동 작성(영상당 약 30초) → 채널 일정 읽기 → 일정 만들기 → 전체 승인.\n업로드는 하지 않습니다. 시작할까요?')) return;
+    const args = planArgs();
+    say('폴더 스캔 중…'); await api(`/api/${cur}/scan`, {}); await load();
+    if (S.channels[cur].items.some(i => ['new', 'ready'].includes(i.status) && !(i.title.trim() && i.description.trim()))) {
+      say('제목·설명 작성 시작…'); await runJob('draft', true);
+    }
+    say('채널 일정 읽는 중…'); await runJob('snapshot', false);
+    const p = await api(`/api/${cur}/plan`, args); say(`일정 ${p.planned}개: ${p.first || '-'} ~ ${p.last || '-'}`);
+    await load(); await approveAll();
+  });
   $('#dry').onclick = () => guard(() => startJob('upload', false));
   $('#subs').onclick = () => guard(() => startJob('subs', true));
   $('#thumb').onclick = () => guard(() => startJob('thumb', true));
@@ -157,6 +177,25 @@ function row(i) {
     <td>${btns.join(' ')}</td></tr>`;
 }
 
+async function approveAll() {
+  await load();
+  const list = S.channels[cur].items.filter(i => i.status === 'ready' && i.schedule_date);
+  const bad = []; let ok = 0;
+  for (const i of list) {
+    try { await api(`/api/item/${i.id}`, {action: 'approve'}); ok++; } catch (e) { bad.push(`${i.name}: ${e.message || e}`); }
+  }
+  await load();
+  say(`승인 ${ok}개` + (bad.length ? `\n승인 안 됨 ${bad.length}개:\n- ` + bad.join('\n- ') : '') + '\n이제 ④ 업로드 점검만 → ⑤ 실제 업로드를 누르세요.');
+}
+async function runJob(kind, real) {  // 작업을 시작하고 끝날 때까지 기다린다
+  const r = await api(`/api/${cur}/job`, {kind, real}); jobId = r.job;
+  for (;;) {
+    await new Promise(res => setTimeout(res, 2000));
+    const l = await api(`/api/job/${jobId}/log`); say(l.text || '(출력 없음)');
+    if (l.status !== 'running') break;
+  }
+  await load();
+}
 async function startJob(kind, real) {
   const r = await api(`/api/${cur}/job`, {kind, real});
   jobId = r.job; poll();
