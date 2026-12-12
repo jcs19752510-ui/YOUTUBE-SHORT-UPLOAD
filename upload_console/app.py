@@ -8,9 +8,11 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -103,7 +105,7 @@ def state():
             busy = []
         out['channels'][k] = {
             'name': v['name'], 'folder': v['folder'], 'supported': v['supported'],
-            'unsupported_reason': v.get('unsupported_reason'), 'time_text': v['time_text'],
+            'unsupported_reason': v.get('unsupported_reason'), 'time_text': v['time_text'], 'default_time': v.get('default_time', '18:00'),
             'folder_exists': os.path.isdir(v['folder']),
             'snapshot_age_min': round((time.time() - snap['taken']) / 60) if snap else None,
             'busy_count': len(busy), 'busy_last': busy[-1] if busy else None,
@@ -128,6 +130,75 @@ def api_scan(channel: str):
     return res
 
 
+MAX_FILE = 2 * 1024 ** 3
+
+
+def safe_name(name):
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', os.path.basename((name or '').replace('\\', '/'))).strip(' .')
+    if not name.lower().endswith('.mp4') or len(name) <= 4:
+        raise HTTPException(422, 'mp4 파일만 넣을 수 있습니다')
+    return name if len(name) <= 150 else name[:146] + '.mp4'
+
+
+def take_dropped(c, channel, ch, part, name):
+    """끌어다 놓아 받은 임시 파일(part)을 목록에 넣는다. 이미 아는 영상이면 받은 복사본을 지우고 이유를 돌려준다."""
+    digest = scan.md5_file(part)
+    for r in c.execute('SELECT * FROM items WHERE md5=? ORDER BY (channel=?) DESC', (digest, channel)).fetchall():
+        if r['channel'] != channel:
+            if r['status'] in ('excluded', 'duplicate'):
+                continue
+            os.remove(part)
+            return {'result': 'other_channel', 'message': f"{CFG[r['channel']]['name']} 채널에 있는 영상이라 넣지 않았습니다"}
+        if r['status'] == 'duplicate':
+            continue
+        os.remove(part)
+        if r['status'] == 'excluded':
+            db.update(c, r['id'], status='ready' if r['title'] else 'new', note='')
+            return {'result': 'restored', 'message': '뺐던 영상을 다시 넣었습니다'}
+        if r['status'] == 'scheduled':
+            return {'result': 'uploaded', 'message': '이미 올린 영상입니다'}
+        return {'result': 'exists', 'message': '이미 목록에 있습니다'}
+    for k in c.execute('SELECT * FROM known WHERE md5=? OR name=?', (digest, name)).fetchall():
+        if k['channel'] == channel:
+            os.remove(part)
+            return {'result': 'uploaded', 'message': f"이미 올린 영상입니다 ({k['video_id']})"}
+    folder = os.path.dirname(part)
+    stem, path, n = name[:-4], os.path.join(folder, name), 2
+    while os.path.exists(path):
+        path, n = os.path.join(folder, f'{stem} ({n}).mp4'), n + 1
+    os.replace(part, path)
+    c.execute('DELETE FROM items WHERE path=?', (path,))  # 파일이 사라진 옛 항목이 같은 경로를 잡고 있는 경우
+    reason = scan.add_file(c, channel, ch, path)
+    return {'result': 'duplicate', 'message': reason} if reason else {'result': 'added', 'message': '넣었습니다'}
+
+
+@app.post('/api/{channel}/file')
+async def api_file(channel: str, name: str, request: Request):
+    """화면에 끌어다 놓은 mp4 를 data/inbox/<채널>/ 에 저장하고 목록에 넣는다(본문 = 파일 내용)."""
+    ch = ch_or_404(channel)
+    name = safe_name(name)
+    folder = os.path.join(db.DATA, 'inbox', channel)
+    os.makedirs(folder, exist_ok=True)
+    fd, part = tempfile.mkstemp(suffix='.part', dir=folder)
+    try:
+        size = 0
+        with os.fdopen(fd, 'wb') as f:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > MAX_FILE:
+                    raise HTTPException(413, '파일이 너무 큽니다(2GB 초과)')
+                f.write(chunk)
+        if not size:
+            raise HTTPException(422, '빈 파일입니다')
+        os.utime(part, (time.time() - 3600,) * 2)  # 방금 받았다고 '렌더링 중' 표시가 뜨지 않게
+        c = db.connect()
+        scan.import_old_logs(c, channel, ch, ROOT)
+        return await run_in_threadpool(lambda: take_dropped(db.connect(), channel, ch, part, name))
+    finally:
+        if os.path.exists(part):
+            os.remove(part)
+
+
 @app.post('/api/item/{item_id}')
 async def api_item(item_id: int, request: Request):
     """제목·설명·태그·예약일·썸네일 시각 수정, 또는 action: approve / unapprove / exclude / restore / reset_failed"""
@@ -137,7 +208,8 @@ async def api_item(item_id: int, request: Request):
     if not r:
         raise HTTPException(404)
     it = db.row_to_dict(r)
-    if it['status'] in ('uploading', 'scheduled'):
+    stuck = it['status'] == 'uploading' and body.get('action') == 'reset_failed' and not running_job(c)
+    if it['status'] in ('uploading', 'scheduled') and not stuck:
         raise HTTPException(409, '업로드 중이거나 이미 예약된 항목은 바꿀 수 없음')
     f = {k: body[k] for k in ('title', 'description', 'tags', 'schedule_date', 'schedule_time', 'thumb_at') if k in body}
     if 'schedule_time' in f and f['schedule_time'] in ('', None):
@@ -172,7 +244,7 @@ async def api_item(item_id: int, request: Request):
     elif act == 'restore' and it['status'] in ('excluded', 'duplicate'):
         f['status'] = 'ready' if it['title'] else 'new'
         f['note'] = ''
-    elif act == 'reset_failed' and it['status'] == 'failed':
+    elif act == 'reset_failed' and it['status'] in ('failed', 'uploading'):
         f['status'] = 'ready'  # 스튜디오 초안을 확인한 뒤 사용자가 누르는 단추
         f['error'] = None
     elif it['status'] in ('new', 'ready') and any(k in f for k in ('title', 'description')):
@@ -197,8 +269,14 @@ async def api_plan(channel: str, request: Request):
     if not snap:
         raise HTTPException(409, '먼저 "채널 일정 읽기"를 실행하세요 (이미 영상이 있는 날을 알아야 합니다)')
     c = db.connect()
-    items = [i for i in db.items(c, channel) if i['status'] in ('new', 'ready', 'approved') and not i['schedule_date']]
+    everything = bool(body.get('all'))  # 전체 적용: 대기 중인 영상의 날짜·시각을 파일 이름 순서로 다시 붙인다
+    items = [i for i in db.items(c, channel) if i['status'] in ('new', 'ready', 'approved') and (everything or not i['schedule_date'])]
+    items.sort(key=lambda i: [int(x) if x.isdigit() else x.lower() for x in re.split(r'(\d+)', i['name'])])
     mine = {i['schedule_date'] for i in db.items(c, channel) if i['schedule_date'] and i['status'] not in ('excluded', 'duplicate')}
+    if everything:
+        redo = {i['id'] for i in items}
+        mine = {i['schedule_date'] for i in db.items(c, channel)
+                if i['schedule_date'] and i['id'] not in redo and i['status'] not in ('excluded', 'duplicate')}
     busy = set(worker.busy_from(snap['videos'])) | mine
     try:
         step = int(body.get('interval') or 1)
@@ -209,6 +287,8 @@ async def api_plan(channel: str, request: Request):
     if tm and not re.fullmatch(r'([01]\d|2[0-3]):[0-5]\d', tm):
         raise HTTPException(422, '시각은 HH:MM 형식')
     dates = rules.next_free_dates(start, busy, len(items), step)
+    for it in items:  # 먼저 비워야 같은 날짜 금지 제약에 걸리지 않는다
+        db.update(c, it['id'], schedule_date=None)
     for it, d in zip(items, dates):
         db.update(c, it['id'], schedule_date=d, schedule_time=tm)
     return {'planned': len(items), 'first': dates[0] if dates else None, 'last': dates[-1] if dates else None}
@@ -224,7 +304,7 @@ async def api_job(channel: str, request: Request):
     c = db.connect()
     if running_job(c):
         raise HTTPException(409, '다른 작업이 실행 중')
-    if not chrome_up():
+    if kind != 'draft' and not chrome_up():
         raise HTTPException(409, '전용 Chrome(포트 9333)이 꺼져 있음. "전용 Chrome 열기"를 누르고 채널에 로그인하세요')
     os.makedirs(LOGS, exist_ok=True)
     cur = c.execute('INSERT INTO jobs(kind,channel,dry_run,status,started) VALUES (?,?,?,?,?)',

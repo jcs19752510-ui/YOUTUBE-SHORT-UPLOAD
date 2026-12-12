@@ -53,43 +53,46 @@ def load_sidecar(path):
         return {}
 
 
+def add_file(c, channel, ch_cfg, path):
+    """영상 하나를 items 에 넣는다. 중복이면 그 이유를 돌려준다(넣을 때 상태는 duplicate)."""
+    fn = os.path.basename(path)
+    st = os.stat(path)
+    info = probe(path)
+    flags = rules.media_flags(info, time.time() - st.st_mtime)
+    digest = None if info.get('error') else md5_file(path)
+    others = [dict(r) for r in c.execute(
+        "SELECT name, md5 FROM items WHERE channel=? AND status NOT IN ('excluded','duplicate')", (channel,))]
+    reason = rules.find_duplicate(digest, fn, db.known_for(c, channel), others)
+    side = load_sidecar(path)
+    title = side.get('title') or ''
+    if title and ch_cfg.get('title_prefix') and not title.startswith(ch_cfg['title_prefix']):
+        title = ch_cfg['title_prefix'] + title
+    status = 'duplicate' if reason else ('ready' if title and side.get('description') else 'new')
+    c.execute(
+        'INSERT INTO items(channel,path,name,md5,size,duration,width,height,has_audio,flags,title,description,tags,'
+        'thumb_at,status,note,created,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        (channel, path, fn, digest, st.st_size, info.get('duration'), info.get('width'), info.get('height'),
+         int(bool(info.get('has_audio'))), json.dumps(flags, ensure_ascii=False), title,
+         side.get('description', ''), json.dumps(side.get('tags') or ch_cfg.get('tags', []), ensure_ascii=False),
+         float(side.get('thumb_at', ch_cfg.get('thumb_default', 0))), status, reason or '', time.time(), time.time()))
+    c.commit()
+    return reason
+
+
 def scan_channel(c, channel, ch_cfg):
     """채널 폴더를 훑어 새 파일을 items에 넣고, 요약(dict)을 돌려준다. 이미 있는 항목의 메타는 건드리지 않는다."""
     folder = ch_cfg['folder']
     if not os.path.isdir(folder):
         return {'error': f'폴더가 없음: {folder}', 'added': 0}
-    known = db.known_for(c, channel)
     have = {r['path'] for r in c.execute('SELECT path FROM items WHERE channel=?', (channel,))}
     added, dup = 0, 0
     for root, _, files in os.walk(folder):
         for fn in sorted(files):
-            if not fn.lower().endswith('.mp4'):
-                continue
             path = os.path.join(root, fn)
-            if path in have:
+            if not fn.lower().endswith('.mp4') or path in have:
                 continue
-            st = os.stat(path)
-            info = probe(path)
-            flags = rules.media_flags(info, time.time() - st.st_mtime)
-            digest = None if info.get('error') else md5_file(path)
-            others = [dict(r) for r in c.execute(
-                "SELECT name, md5 FROM items WHERE channel=? AND status NOT IN ('excluded','duplicate')", (channel,))]
-            reason = rules.find_duplicate(digest, fn, known, others)
-            side = load_sidecar(path)
-            title = side.get('title') or ''
-            if title and ch_cfg.get('title_prefix') and not title.startswith(ch_cfg['title_prefix']):
-                title = ch_cfg['title_prefix'] + title
-            status = 'duplicate' if reason else ('ready' if title and side.get('description') else 'new')
-            c.execute(
-                'INSERT INTO items(channel,path,name,md5,size,duration,width,height,has_audio,flags,title,description,tags,'
-                'thumb_at,status,note,created,updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-                (channel, path, fn, digest, st.st_size, info.get('duration'), info.get('width'), info.get('height'),
-                 int(bool(info.get('has_audio'))), json.dumps(flags, ensure_ascii=False), title,
-                 side.get('description', ''), json.dumps(side.get('tags') or ch_cfg.get('tags', []), ensure_ascii=False),
-                 float(side.get('thumb_at', 0)), status, reason or '', time.time(), time.time()))
+            dup += bool(add_file(c, channel, ch_cfg, path))
             added += 1
-            dup += bool(reason)
-    c.commit()
     return {'added': added, 'duplicates': dup}
 
 

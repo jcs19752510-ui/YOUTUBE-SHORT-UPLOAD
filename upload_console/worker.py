@@ -87,12 +87,43 @@ def preflight(c, channel, items, busy):
     return problems
 
 
+def set_thumbs(c, ctx, ch, channel):
+    """예약된 항목 중 썸네일을 아직 안 붙인 것에 붙인다. 실패해도 나머지는 계속한다."""
+    from . import studio
+    todo = [i for i in db.items(c, channel) if i['status'] == 'scheduled' and not i['thumbnail_done'] and i['video_id']]
+    print(f'썸네일 대상 {len(todo)}개', flush=True)
+    for it in todo:
+        try:
+            studio.set_thumb(ctx, to_meta(it, ch), it['video_id'])
+            db.update(c, it['id'], thumbnail_done=1); print(it['name'], '썸네일 저장', flush=True)
+        except Exception as e:
+            print(it['name'], '썸네일 실패', str(e)[:200], flush=True)
+
+
+def draft_all(c, ch, channel):
+    from . import draft
+    todo = [i for i in db.items(c, channel) if i['status'] in ('new', 'ready') and not ((i['title'] or '').strip() and (i['description'] or '').strip())]
+    print(f'제목·설명 자동 작성 대상 {len(todo)}개', flush=True)
+    ok = 0
+    for n, it in enumerate(todo, 1):
+        print(f"[{n}/{len(todo)}] {it['name']}", flush=True)
+        try:
+            if draft.write_item(c, it, ch, channel, log=lambda m: print(m, flush=True)):
+                ok += 1
+                print('  작성됨', flush=True)
+        except Exception as e:
+            print('  실패:', str(e)[:200], flush=True)
+    print(f'완료: {ok}/{len(todo)}개 작성', flush=True)
+
+
 def main():
     mode, channel = sys.argv[1], sys.argv[2]
     real = '--real' in sys.argv
     ch = CFG[channel]
     keep_awake()
     c = db.connect()
+    if mode == 'draft':  # 브라우저가 필요 없다
+        return draft_all(c, ch, channel)
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
         ctx = p.chromium.connect_over_cdp(CDP).contexts[0]
@@ -126,7 +157,8 @@ def main():
                 print('점검만 했습니다(실제 업로드는 하지 않음).'); return
             ch = {**ch, 'latest_long_id': latest_long_id(vids)}  # 관련 동영상으로 쓸 최근 발행 롱폼
             print('관련 동영상 대상(최근 롱폼):', ch['latest_long_id'], flush=True)
-            for it in todo:
+            for n, it in enumerate(todo, 1):
+                print(f"[{n}/{len(todo)}] {it['name']} 업로드 중", flush=True)
                 db.update(c, it['id'], status='uploading', error=None)
                 res = {}
                 def save(it=it, res=res):
@@ -150,21 +182,7 @@ def main():
                 db.add_known(c, channel, it['name'], it['md5'], res['video_id'], 'console')
                 busy.add(it['schedule_date'])
                 print(it['name'], res['video_id'], res.get('schedule'), flush=True)
-            return
-        if mode == 'draft':
-            from . import draft
-            todo = [i for i in db.items(c, channel) if i['status'] in ('new', 'ready') and not ((i['title'] or '').strip() and (i['description'] or '').strip())]
-            print(f'제목·설명 자동 작성 대상 {len(todo)}개', flush=True)
-            ok = 0
-            for it in todo:
-                print(it['name'], flush=True)
-                try:
-                    if draft.write_item(c, it, ch, channel, log=lambda m: print(m, flush=True)):
-                        ok += 1
-                        print('  작성됨', flush=True)
-                except Exception as e:
-                    print('  실패:', str(e)[:200], flush=True)
-            print(f'완료: {ok}/{len(todo)}개 작성', flush=True)
+            set_thumbs(c, ctx, ch, channel)
             return
         if mode == 'subs':
             todo = [i for i in db.items(c, channel) if i['status'] == 'scheduled' and not i['subtitles_done'] and i['video_id']]
@@ -182,16 +200,9 @@ def main():
                     print(it['name'], '아직 자동 자막이 없음(나중에 다시)', flush=True)
             return
         if mode == 'thumb':
-            todo = [i for i in db.items(c, channel) if i['status'] == 'scheduled' and not i['thumbnail_done'] and i['video_id']]
-            print(f'썸네일 대상 {len(todo)}개', flush=True)
             if not real:
                 print('점검만 했습니다.'); return
-            for it in todo:
-                try:
-                    studio.set_thumb(ctx, to_meta(it, ch), it['video_id'])
-                    db.update(c, it['id'], thumbnail_done=1); print(it['name'], '썸네일 저장', flush=True)
-                except Exception as e:
-                    print(it['name'], '썸네일 실패', str(e)[:200], flush=True)
+            set_thumbs(c, ctx, ch, channel)
             return
         raise SystemExit(f'알 수 없는 작업: {mode}')
 

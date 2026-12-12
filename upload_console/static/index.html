@@ -2,214 +2,368 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>숏츠 업로드 콘솔</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숏폼 자동 업로드</title>
 <style>
-  body{font:14px/1.45 "Malgun Gothic",sans-serif;margin:0;background:#f4f5f7;color:#1c1e21}
-  header{background:#1f2937;color:#fff;padding:10px 18px;display:flex;gap:14px;align-items:center}
-  header h1{font-size:17px;margin:0;flex:1}
-  main{padding:14px 18px}
-  .badge{padding:2px 9px;border-radius:10px;font-size:12px}
-  .ok{background:#16a34a}.no{background:#b91c1c}.warn{background:#b45309}
-  .tabs button{border:0;background:#e5e7eb;padding:7px 16px;margin-right:4px;border-radius:6px 6px 0 0;cursor:pointer}
-  .tabs button.on{background:#fff;font-weight:700}
-  .panel{background:#fff;padding:14px;border-radius:0 6px 6px 6px;box-shadow:0 1px 3px #0002}
-  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
-  button.act{padding:6px 12px;border:1px solid #9ca3af;background:#fff;border-radius:5px;cursor:pointer}
-  button.act:hover{background:#eef2ff}
-  button.real{background:#b91c1c;color:#fff;border-color:#b91c1c}
+  body{font:15px/1.5 "Malgun Gothic",sans-serif;margin:0;background:#fff;color:#111}
+  main{max-width:900px;margin:0 auto;padding:22px 16px 60px}
+  h1{font-size:24px;margin:0 0 14px}
+  h2{font-size:16px;margin:0 0 10px}
+  .card{background:#f8f9fc;border:1px solid #d5d9e6;border-radius:10px;padding:16px 18px;margin-bottom:14px}
+  button{font:inherit;padding:7px 16px;border:1px solid #aab;background:#fff;border-radius:7px;cursor:pointer}
   button:disabled{opacity:.45;cursor:not-allowed}
-  .banner{background:#fef3c7;border:1px solid #f59e0b;padding:8px 12px;border-radius:5px;margin:8px 0}
-  .muted{color:#6b7280;font-size:12px}
-  table{border-collapse:collapse;width:100%;margin-top:8px}
-  th,td{border-bottom:1px solid #e5e7eb;padding:6px 6px;vertical-align:top;text-align:left}
-  th{background:#f9fafb;font-size:12px}
-  td input[type=text]{width:100%;box-sizing:border-box}
-  td textarea{width:100%;box-sizing:border-box;height:56px}
-  .st{font-size:12px;padding:1px 7px;border-radius:9px;background:#e5e7eb;white-space:nowrap}
-  .st.approved{background:#bfdbfe}.st.scheduled{background:#bbf7d0}.st.failed{background:#fecaca}
-  .st.duplicate,.st.excluded{background:#d1d5db;color:#555}
-  .flag{color:#b91c1c;font-size:12px}
-  pre#log{background:#111827;color:#d1d5db;padding:10px;border-radius:5px;max-height:240px;overflow:auto;white-space:pre-wrap;margin-top:12px}
+  button.main{background:#0f766e;border-color:#0f766e;color:#fff;font-weight:700;font-size:17px;padding:12px 28px}
+  button.link{border:0;background:none;color:#4b5563;text-decoration:underline;padding:4px 6px;font-size:13px}
+  input,textarea{font:inherit;padding:5px 8px;border:1px solid #bbc;border-radius:6px;box-sizing:border-box}
+  .row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+  .tabs button{font-size:16px;padding:9px 24px}
+  .tabs button.on{background:#1f2937;border-color:#1f2937;color:#fff;font-weight:700}
+  .muted{color:#6b7280;font-size:13px}
+  .bad{color:#b91c1c;font-size:13px}
+  .warn{background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;margin-bottom:14px}
+  #drop{border:3px dashed #8fb0b0;border-radius:10px;background:#fff;text-align:center;padding:36px 12px;cursor:pointer}
+  #drop.over{background:#e6f4f1;border-color:#0f766e}
+  #drop b{display:block;font-size:18px;font-weight:400;margin-bottom:4px}
+  #dropMsg{margin-top:8px;font-size:13px;white-space:pre-wrap}
+  #progress{display:none}
+  #bar{height:10px;background:#e5e7eb;border-radius:6px;overflow:hidden;margin:8px 0}
+  #bar div{height:100%;background:#10a37f;width:0;transition:width .4s}
+  pre#log{background:#111827;color:#d1d5db;padding:10px;border-radius:6px;max-height:220px;overflow:auto;white-space:pre-wrap;font-size:12px}
+  .item{display:flex;gap:12px;align-items:flex-start;border-top:1px solid #e1e4ee;padding:9px 0}
+  .when{width:150px;flex:none;font-weight:700}
+  .what{flex:1;min-width:0;cursor:pointer;overflow-wrap:anywhere}
+  .edit input,.edit textarea{width:100%;margin-top:6px}
+  .edit textarea{height:150px}
+  summary{cursor:pointer;color:#4b5563}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{border-bottom:1px solid #e5e7eb;padding:6px;text-align:left;vertical-align:top}
+  [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<header>
-  <h1>숏츠 업로드 콘솔 <span class="muted" style="color:#9ca3af">내 PC 전용 · 127.0.0.1</span></h1>
-  <span id="chrome" class="badge no">전용 Chrome 꺼짐</span>
-  <button class="act" id="openChrome">전용 Chrome 열기</button>
-  <span id="job" class="badge"></span>
-</header>
 <main>
-  <div class="tabs" id="tabs"></div>
-  <div class="panel" id="panel"></div>
-  <pre id="log" hidden></pre>
+  <h1>숏폼 자동 업로드</h1>
+
+  <div class="row" style="justify-content:space-between;margin-bottom:12px">
+    <div class="row tabs" id="tabs"></div>
+    <div class="row muted"><span id="chrome"></span><button id="openChrome" hidden>전용 Chrome 열기</button></div>
+  </div>
+
+  <div id="work">
+    <div class="card">
+      <h2>1. 영상 넣기</h2>
+      <div id="drop" tabindex="0">
+        <b>여기에 숏폼 mp4 파일이나 폴더를 끌어다 놓으세요</b>
+        <span class="muted">놓으면 제목·설명 작성과 예약 날짜까지 자동으로 합니다 (영상 1개당 약 30초). 눌러서 고를 수도 있습니다.</span>
+      </div>
+      <input type="file" id="pick" accept=".mp4,video/mp4" multiple hidden>
+      <div id="dropMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. 예약 시간 (목록 전체에 적용)</h2>
+      <div class="row">
+        <label>시작일 <input type="date" id="start"></label>
+        <label><input type="number" id="interval" min="1" max="30" style="width:4.5em">일마다 1개</label>
+        <label>시각 <input type="time" id="time"></label>
+        <button id="apply">전체에 적용</button>
+      </div>
+      <div class="muted" id="planMsg" style="margin-top:8px">하루에 1개만 예약하고, 채널에 이미 영상이 있는 날은 자동으로 건너뜁니다.</div>
+    </div>
+
+    <div class="card" id="progress">
+      <b id="step"></b>
+      <div id="bar"><div></div></div>
+      <details><summary>자세히 보기</summary><pre id="log"></pre></details>
+    </div>
+
+    <div id="alerts"></div>
+
+    <div class="card">
+      <h2>3. 확인하고 업로드</h2>
+      <div class="row">
+        <button class="main" id="upload">업로드 시작</button>
+        <label class="muted">앞에서부터 <input type="number" id="count" min="1" style="width:5em">개만</label>
+        <span class="muted">누르면 목록을 한 번 더 확인한 뒤 예약 업로드합니다. 썸네일·자막·관련 동영상까지 자동입니다.</span>
+      </div>
+      <div id="list" style="margin-top:12px"></div>
+    </div>
+
+    <div id="extra"></div>
+    <div class="row">
+      <button class="link" id="scan">지정 폴더에서 불러오기</button>
+      <button class="link" id="histBtn">전체 업로드 이력</button>
+    </div>
+  </div>
+
+  <div id="hist" hidden></div>
 </main>
 <script>
-let S = null, cur = 'senior', view = 'work', H = {}, jobId = null, timer = null;
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const PENDING = ['new', 'ready', 'approved'];
+let S = null, cur = localStorage.cur || 'senior', working = false, settingsFor = null;
+const open = new Set();   // 제목·설명을 펼친 항목
 
 async function api(path, body) {
   const r = await fetch(path, body === undefined ? {} : {
     method: 'POST', headers: {'Content-Type': 'application/json', 'X-Console': '1'}, body: JSON.stringify(body)});
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || r.statusText);
+  if (!r.ok) throw new Error(typeof j.detail === 'string' ? j.detail : r.statusText);
   return j;
 }
-const say = (m) => { const l = $('#log'); l.hidden = false; l.textContent = m; };
-async function guard(fn) { try { await fn(); } catch (e) { alert(e.message); } await load(); }
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+const ch = () => S.channels[cur];
+const pending = () => ch().items.filter(i => PENDING.includes(i.status))
+  .sort((a, b) => (a.schedule_date || '9999').localeCompare(b.schedule_date || '9999') || a.name.localeCompare(b.name, 'ko', {numeric: true}));
+const complete = (i) => i.title.trim() && i.description.trim();
+const isoDay = (d) => new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+function when(i) {
+  if (!i.schedule_date) return '<span class="muted">날짜 없음</span>';
+  const d = new Date(i.schedule_date + 'T00:00');
+  return `${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})<div class="muted">${i.schedule_date.slice(0, 4)} · ${esc(i.schedule_time || ch().default_time)}</div>`;
+}
 
 async function load() {
   S = await api('/api/state');
-  const ch = S.chrome; $('#chrome').className = 'badge ' + (ch ? 'ok' : 'no'); $('#chrome').textContent = ch ? '전용 Chrome 켜짐' : '전용 Chrome 꺼짐';
-  const j = S.job; $('#job').className = 'badge ' + (j ? 'warn' : ''); $('#job').textContent = j ? `작업 실행 중: ${j.kind}${j.dry_run ? '(점검)' : ''}` : '';
+  if (!S.channels[cur]) cur = Object.keys(S.channels)[0];
   render();
 }
 
-async function showHistory() {
-  const r = await api(`/api/${cur}/history`); H[cur] = r.rows; renderHistory();
-}
-function renderHistory() {
-  const rows = H[cur] || [], v = S.channels[cur];
-  const done = rows.filter(r => r.uploaded_at).length;
-  $('#panel').innerHTML = `<div class="bar"><button class="act" id="back">← 작업 화면</button>
-    <b>${esc(v.name)} 업로드 이력 ${rows.length}건</b>
-    <span class="muted">예약(공개) 일시 순 · 이전 도구로 올린 영상은 업로드 처리 시각이 기록되지 않아 '기록 없음'으로 표시됩니다 (콘솔로 올린 ${done}건은 시각 기록됨)</span></div>
-    <table><thead><tr><th>#</th><th>예약(공개) 일시</th><th>업로드 처리 일시</th><th>제목 / 파일</th><th>영상</th><th>출처</th></tr></thead><tbody>
-    ${rows.map((r, n) => `<tr><td>${n + 1}</td><td>${esc(r.scheduled_at || r.note || '기록에 없음')}</td><td>${esc(r.uploaded_at || '기록 없음')}</td>
-      <td><b>${esc(r.title || '')}</b><div class="muted">${esc(r.file || '')}</div></td>
-      <td><a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.video_id)}</a></td><td>${esc(r.source)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">이력이 없습니다.</td></tr>'}
-    </tbody></table>`;
-  $('#back').onclick = () => { view = 'work'; render(); };
-}
-
 function render() {
-  $('#tabs').innerHTML = Object.entries(S.channels).map(([k, v]) =>
-    `<button class="${k === cur ? 'on' : ''}" data-k="${k}">${esc(v.name)} (${v.items.filter(i => i.status !== 'excluded' && i.status !== 'duplicate').length})</button>`).join('');
-  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { cur = b.dataset.k; view = 'work'; render(); });
-  if (view === 'hist') { renderHistory(); return; }
-  const v = S.channels[cur], busyJob = !!S.job;
-  const approved = v.items.filter(i => i.status === 'approved').length;
-  const subsTodo = v.items.filter(i => i.status === 'scheduled' && !i.subtitles_done && v.name.includes('AI')).length;
-  const sched = v.items.filter(i => i.status === 'scheduled' && !i.thumbnail_done).length;
-  const draftTodo = v.items.filter(i => ['new', 'ready'].includes(i.status) && !(i.title.trim() && i.description.trim())).length;
-  const readyN = v.items.filter(i => i.status === 'ready' && i.schedule_date).length;
-  const snap = v.snapshot_age_min == null ? '아직 읽지 않음' : `${v.snapshot_age_min}분 전 (영상이 있는 날 ${v.busy_count}일, 마지막 ${v.busy_last || '-'})`;
-  const today = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-  $('#panel').innerHTML = `
-    <div class="muted">폴더: ${esc(v.folder)} ${v.folder_exists ? '' : '<b style="color:#b91c1c">(폴더 없음)</b>'}<br>
-      채널 일정: ${snap} · 이미 올린 영상 기록 ${v.known_count}건</div>
-    ${v.supported ? '' : `<div class="banner">${esc(v.unsupported_reason)}</div>`}
-    <div class="banner">규칙: <b>하루에 영상 1개만</b> 예약 · 이미 올린 영상은 올리지 않음(파일 내용·이름 대조) · 실제 업로드는 승인한 항목만 · <b>요청 전에는 업로드 버튼을 누르지 않기</b></div>
-    <div class="bar">
-      <button class="act" id="hist">업로드 이력 보기</button>
-      <button class="act" id="scan">① 폴더 스캔</button>
-      <button class="act" id="snap" ${busyJob ? 'disabled' : ''}>② 채널 일정 읽기</button>
-      <button class="act" id="draft" ${busyJob || !draftTodo ? 'disabled' : ''}>⓪ 제목·설명 자동 작성 (${draftTodo}개)</button>
-      <span>③ 시작일 <input type="date" id="start" value="${today}"> 간격 <input type="number" id="interval" value="1" min="1" max="30" style="width:3.2em">일
-        시각 <input type="time" id="ptime" title="비우면 채널 기본 시각"></span>
-      <button class="act" id="plan">일정 만들기</button>
-      <button class="act" id="apall" ${busyJob || !readyN ? 'disabled' : ''}>전체 승인 (${readyN}개)</button>
-      <button class="act real" id="auto" ${busyJob || !v.supported ? 'disabled' : ''} title="스캔 → 제목·설명 작성 → 일정 읽기 → 일정 만들기 → 전체 승인. 업로드는 하지 않습니다">자동 준비</button>
-      <button class="act" id="dry" ${busyJob || !v.supported ? 'disabled' : ''}>④ 업로드 점검만 (${approved}개 승인됨)</button>
-      <button class="act real" id="real" ${busyJob || !v.supported || !approved ? 'disabled' : ''}>⑤ 실제 업로드 (${approved}개)</button>
-      <button class="act" id="subs" ${busyJob || !v.supported || !subsTodo ? 'disabled' : ''}>자막 완료 (${subsTodo}개)</button>
-      <button class="act" id="thumb" ${busyJob || !v.supported || !sched ? 'disabled' : ''}>썸네일 설정 (${sched}개)</button>
-    </div>
-    <table><thead><tr><th>파일</th><th>제목 / 설명 / 태그</th><th>예약일</th><th>상태</th><th></th></tr></thead>
-    <tbody>${v.items.map(row).join('') || '<tr><td colspan="5" class="muted">항목이 없습니다. ① 폴더 스캔을 누르세요.</td></tr>'}</tbody></table>`;
-  $('#hist').onclick = () => guard(async () => { view = 'hist'; await showHistory(); });
-  $('#scan').onclick = () => guard(async () => { const r = await api(`/api/${cur}/scan`, {}); say(`스캔: 새 파일 ${r.added || 0}개 (중복 ${r.duplicates || 0}) · 이전 기록 ${r.known_imported ?? 0}건 가져옴 ${r.error || ''}`); });
-  $('#snap').onclick = () => guard(() => startJob('snapshot', false));
-  const planArgs = () => ({start: $('#start').value, interval: +$('#interval').value || 1, time: $('#ptime').value || null});
-  $('#plan').onclick = () => guard(async () => { const r = await api(`/api/${cur}/plan`, planArgs()); say(`일정 ${r.planned}개: ${r.first || '-'} ~ ${r.last || '-'}`); });
-  $('#draft').onclick = () => guard(() => startJob('draft', true));
-  $('#apall').onclick = () => guard(approveAll);
-  $('#auto').onclick = () => guard(async () => {
-    if (!confirm('자동 준비를 시작합니다: 폴더 스캔 → 제목·설명 자동 작성(영상당 약 30초) → 채널 일정 읽기 → 일정 만들기 → 전체 승인.\n업로드는 하지 않습니다. 시작할까요?')) return;
-    const args = planArgs();
-    say('폴더 스캔 중…'); await api(`/api/${cur}/scan`, {}); await load();
-    if (S.channels[cur].items.some(i => ['new', 'ready'].includes(i.status) && !(i.title.trim() && i.description.trim()))) {
-      say('제목·설명 작성 시작…'); await runJob('draft', true);
-    }
-    say('채널 일정 읽는 중…'); await runJob('snapshot', false);
-    const p = await api(`/api/${cur}/plan`, args); say(`일정 ${p.planned}개: ${p.first || '-'} ~ ${p.last || '-'}`);
-    await load(); await approveAll();
+  const v = ch();
+  $('#tabs').innerHTML = Object.entries(S.channels).map(([k, c]) =>
+    `<button class="${k === cur ? 'on' : ''}" data-k="${k}" ${working ? 'disabled' : ''}>${esc(c.name)}</button>`).join('');
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { cur = localStorage.cur = b.dataset.k; open.clear(); $('#dropMsg').textContent = ''; $('#planMsg').textContent = ''; render(); });
+  $('#chrome').textContent = S.chrome ? '● 전용 Chrome 켜짐' : '○ 전용 Chrome 꺼짐';
+  $('#openChrome').hidden = S.chrome;
+
+  if (settingsFor !== cur) {   // 채널을 바꿀 때만 채운다(입력 중인 값을 덮어쓰지 않게)
+    settingsFor = cur;
+    const first = pending().find(i => i.schedule_date);
+    const tomorrow = isoDay(new Date(Date.now() + 86400000));
+    $('#start').value = first && first.schedule_date >= tomorrow ? first.schedule_date : tomorrow;
+    $('#interval').value = localStorage['interval_' + cur] || (cur === 'senior' ? 2 : 1);
+    $('#time').value = (first && first.schedule_time) || v.default_time;
+  }
+
+  const list = pending(), ready = list.filter(i => complete(i) && i.schedule_date);
+  const count = $('#count');
+  if (document.activeElement !== count && (!count.value || +count.value > ready.length || count.dataset.all === '1')) { count.value = ready.length; count.dataset.all = '1'; }
+  const n = Math.min(+count.value || 0, ready.length);
+  $('#upload').textContent = `업로드 시작 (${n}개)`;
+  const blocked = working || !!S.job;
+  $('#upload').disabled = blocked || !n || !v.supported;
+  $('#apply').disabled = blocked || !list.length;
+  $('#scan').disabled = blocked;
+
+  if (!(document.activeElement && $('#list').contains(document.activeElement))) renderList(list);
+  renderAlerts(list);
+  renderDone();
+}
+
+function renderList(list) {
+  $('#list').innerHTML = list.map(i => `<div class="item">
+      <div class="when">${when(i)}</div>
+      <div class="what">
+        <div data-open="${i.id}" title="눌러서 제목·설명 보기/고치기">${i.title ? esc(i.title) : '<span class="bad">제목이 아직 없습니다</span>'}
+          <div class="muted">${esc(i.name)}${i.duration ? ' · ' + Math.round(i.duration) + '초' : ''} · ${open.has(i.id) ? '접기 ▲' : '보기·고치기 ▼'}</div></div>
+        ${i.flags.map(f => `<div class="bad">⚠ ${esc(f)}</div>`).join('')}${i.note ? `<div class="bad">${esc(i.note)}</div>` : ''}
+        ${open.has(i.id) ? `<div class="edit">
+          <input data-f="title" value="${esc(i.title)}" placeholder="제목">
+          <textarea data-f="description" placeholder="설명">${esc(i.description)}</textarea>
+          <input data-f="tags" value="${esc(i.tags.join(', '))}" placeholder="태그, 쉼표로 구분">
+          <div style="margin-top:6px"><button data-save="${i.id}">저장</button></div></div>` : ''}
+      </div>
+      <button data-drop="${i.id}" ${working || S.job ? 'disabled' : ''}>빼기</button>
+    </div>`).join('') || '<div class="muted">업로드할 영상이 없습니다. 위에 파일을 끌어다 놓으세요.</div>';
+  document.querySelectorAll('[data-open]').forEach(e => e.onclick = () => { const id = +e.dataset.open; open.has(id) ? open.delete(id) : open.add(id); renderList(pending()); });
+  document.querySelectorAll('[data-drop]').forEach(b => b.onclick = () => guard(() => api(`/api/item/${b.dataset.drop}`, {action: 'exclude'})));
+  document.querySelectorAll('[data-save]').forEach(b => b.onclick = () => guard(async () => {
+    const box = b.closest('.edit'), f = (n) => box.querySelector(`[data-f="${n}"]`).value;
+    await api(`/api/item/${b.dataset.save}`, {title: f('title'), description: f('description'), tags: f('tags').split(',').map(s => s.trim()).filter(Boolean)});
+    open.delete(+b.dataset.save); document.activeElement.blur();
+  }));
+}
+
+function renderAlerts(list) {
+  const v = ch(), out = [];
+  const stuck = v.items.filter(i => i.status === 'failed' || (i.status === 'uploading' && !S.job));
+  if (!v.supported) out.push(`<div class="warn">${esc(v.unsupported_reason)}</div>`);
+  if (stuck.length) out.push(`<div class="warn"><b>업로드가 중간에 멈춘 영상이 있습니다.</b> 전용 Chrome의 YouTube Studio에서 만들다 만 초안이 있으면 지운 뒤 [다시 대기]를 누르세요.
+    ${stuck.map(i => `<div style="margin-top:6px">${esc(i.name)} <button data-retry="${i.id}">다시 대기</button><div class="bad">${esc(i.error || '')}</div></div>`).join('')}</div>`);
+  const noText = list.filter(i => !complete(i)).length;
+  if (noText && !working && !S.job) out.push(`<div class="warn">제목·설명이 없는 영상 ${noText}개 <button id="redraft">다시 자동 작성</button></div>`);
+  $('#alerts').innerHTML = out.join('');
+  document.querySelectorAll('[data-retry]').forEach(b => b.onclick = () => guard(() => api(`/api/item/${b.dataset.retry}`, {action: 'reset_failed'})));
+  if ($('#redraft')) $('#redraft').onclick = () => flow(prepare);
+}
+
+function renderDone() {
+  const v = ch(), done = v.items.filter(i => i.status === 'scheduled'), out = v.items.filter(i => i.status === 'excluded');
+  const todo = done.filter(i => !i.thumbnail_done || !i.subtitles_done).length;
+  const was = new Set([...document.querySelectorAll('#extra details[open]')].map(d => d.id));
+  $('#extra').innerHTML = (todo ? `<div class="warn">올린 영상 중 ${todo}개는 썸네일 또는 자막이 남았습니다. <button id="finish" ${working || S.job ? 'disabled' : ''}>마무리하기</button></div>` : '')
+    + (done.length ? `<details class="card" id="dDone" ${was.has('dDone') ? 'open' : ''}><summary>올린 영상 ${done.length}개</summary>${done.map(i => `<div class="item"><div class="when">${when(i)}</div>
+        <div class="what">${esc(i.title)}<div class="muted">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.link)}</a>` : ''}
+        · 썸네일 ${i.thumbnail_done ? '✓' : '남음'} · 자막 ${i.subtitles_done ? '✓' : '남음'}</div>${i.note ? `<div class="bad">${esc(i.note)}</div>` : ''}</div></div>`).join('')}</details>` : '')
+    + (out.length ? `<details class="card" id="dOut" ${was.has('dOut') ? 'open' : ''}><summary>뺀 영상 ${out.length}개</summary>${out.map(i => `<div class="item"><div class="what">${esc(i.title || i.name)}<div class="muted">${esc(i.name)}</div></div><button data-back="${i.id}">되살리기</button></div>`).join('')}</details>` : '');
+  document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => guard(() => api(`/api/item/${b.dataset.back}`, {action: 'restore'})));
+  if ($('#finish')) $('#finish').onclick = () => flow(async () => {
+    await ensureChrome();
+    await job('subs', true, '자막 마무리 중');
+    await job('thumb', true, '썸네일 마무리 중');
   });
-  $('#dry').onclick = () => guard(() => startJob('upload', false));
-  $('#subs').onclick = () => guard(() => startJob('subs', true));
-  $('#thumb').onclick = () => guard(() => startJob('thumb', true));
-  $('#real').onclick = () => {
-    const list = v.items.filter(i => i.status === 'approved').map(i => `${i.schedule_date}  ${i.title}`).join('\n');
-    if (confirm(`실제로 업로드해서 예약합니다 (${approved}개).\n하루 1개 규칙은 다시 점검합니다.\n\n${list}\n\n진행할까요?`)) guard(() => startJob('upload', true));
-  };
-  document.querySelectorAll('[data-save]').forEach(b => b.onclick = () => saveRow(+b.dataset.save));
-  document.querySelectorAll('[data-act]').forEach(b => b.onclick = () => guard(() => api(`/api/item/${b.dataset.id}`, {action: b.dataset.act, ...collect(+b.dataset.id)})));
 }
 
-function collect(id) {
-  const g = (n) => document.querySelector(`[data-f="${n}-${id}"]`);
-  if (!g('title')) return {};
-  return {title: g('title').value, description: g('description').value,
-          tags: g('tags').value.split(',').map(s => s.trim()).filter(Boolean), schedule_date: g('date').value || null, schedule_time: g('time').value || null};
+// ---- 진행 표시와 작업 ----
+function show(text, ratio) {
+  $('#progress').style.display = 'block';
+  $('#step').textContent = text;
+  if (ratio !== undefined) $('#bar div').style.width = Math.round(ratio * 100) + '%';
 }
-const saveRow = (id) => guard(() => api(`/api/item/${id}`, collect(id)));
-
-function row(i) {
-  const editable = !['uploading', 'scheduled'].includes(i.status);
-  const flags = i.flags.map(f => `<div class="flag">⚠ ${esc(f)}</div>`).join('');
-  const meta = editable
-    ? `<input type="text" data-f="title-${i.id}" value="${esc(i.title)}" placeholder="제목">
-       <textarea data-f="description-${i.id}" placeholder="설명 (시각 + 한 줄)">${esc(i.description)}</textarea>
-       <input type="text" data-f="tags-${i.id}" value="${esc(i.tags.join(', '))}" placeholder="태그, 쉼표로 구분">`
-    : `<b>${esc(i.title)}</b><div class="muted">${esc(i.link || '')}</div>`;
-  const btns = [];
-  if (editable) btns.push(`<button class="act" data-save="${i.id}">저장</button>`);
-  if (['new', 'ready'].includes(i.status)) btns.push(`<button class="act" data-act="approve" data-id="${i.id}">승인</button>`);
-  if (i.status === 'approved') btns.push(`<button class="act" data-act="unapprove" data-id="${i.id}">승인 취소</button>`);
-  if (i.status === 'failed') btns.push(`<button class="act" data-act="reset_failed" data-id="${i.id}">초안 확인함 → 되돌리기</button>`);
-  if (['new', 'ready', 'approved', 'failed'].includes(i.status)) btns.push(`<button class="act" data-act="exclude" data-id="${i.id}">제외</button>`);
-  if (['excluded', 'duplicate'].includes(i.status)) btns.push(`<button class="act" data-act="restore" data-id="${i.id}">되살리기</button>`);
-  const date = editable ? `<input type="date" data-f="date-${i.id}" value="${i.schedule_date || ''}"><br><input type="time" data-f="time-${i.id}" value="${i.schedule_time || ''}" title="비우면 채널 기본 시각"><div class="muted">${i.schedule_time ? '' : '기본 시각'}</div>` : esc(i.schedule_date + (i.schedule_time ? ' ' + i.schedule_time : ''));
-  return `<tr><td style="width:22%">${esc(i.name)}<div class="muted">${i.duration ? Math.round(i.duration) + '초 · ' + i.width + '×' + i.height : ''}</div>${flags}</td>
-    <td>${meta}${i.note ? `<div class="flag">${esc(i.note)}</div>` : ''}${i.error ? `<div class="flag">오류: ${esc(i.error)}</div>` : ''}</td>
-    <td>${date}</td><td><span class="st ${i.status}">${i.status}</span>${i.checking_notice ? '<div class="muted">검사 중 안내 떴음</div>' : ''}${i.thumbnail_done ? '<div class="muted">썸네일 ✓</div>' : ''}</td>
-    <td>${btns.join(' ')}</td></tr>`;
-}
-
-async function approveAll() {
-  await load();
-  const list = S.channels[cur].items.filter(i => i.status === 'ready' && i.schedule_date);
-  const bad = []; let ok = 0;
-  for (const i of list) {
-    try { await api(`/api/item/${i.id}`, {action: 'approve'}); ok++; } catch (e) { bad.push(`${i.name}: ${e.message || e}`); }
-  }
-  await load();
-  say(`승인 ${ok}개` + (bad.length ? `\n승인 안 됨 ${bad.length}개:\n- ` + bad.join('\n- ') : '') + '\n이제 ④ 업로드 점검만 → ⑤ 실제 업로드를 누르세요.');
-}
-async function runJob(kind, real) {  // 작업을 시작하고 끝날 때까지 기다린다
-  const r = await api(`/api/${cur}/job`, {kind, real}); jobId = r.job;
+async function follow(id, label) {   // 작업이 끝날 때까지 로그를 보여 준다
   for (;;) {
-    await new Promise(res => setTimeout(res, 2000));
-    const l = await api(`/api/job/${jobId}/log`); say(l.text || '(출력 없음)');
-    if (l.status !== 'running') break;
+    const l = await api(`/api/job/${id}/log`);
+    $('#log').textContent = l.text;
+    const m = [...l.text.matchAll(/\[(\d+)\/(\d+)\]/g)].pop();
+    show(m ? `${label} (${m[1]}/${m[2]})` : label + '…', m ? (m[1] - 0.5) / m[2] : 0.1);
+    if (l.status !== 'running') return l.text;
+    await sleep(2000);
+    await load();
   }
+}
+async function job(kind, real, label) {
+  const r = await api(`/api/${cur}/job`, {kind, real});
+  const text = await follow(r.job, label);
+  await load();
+  return text;
+}
+async function ensureChrome() {
+  if (S.chrome) return;
+  show('전용 Chrome 여는 중…', 0.05);
+  await api('/api/chrome/open', {});
+  for (let k = 0; k < 20 && !S.chrome; k++) { await sleep(1000); await load(); }
+  if (!S.chrome) throw new Error('전용 Chrome이 열리지 않았습니다.');
+}
+
+async function schedule() {   // 채널 일정을 확인하고 대기 목록 전체에 날짜·시각을 붙인다
+  if (!pending().length) return;
+  if (ch().snapshot_age_min === null || ch().snapshot_age_min > 30) {
+    await ensureChrome();
+    await job('snapshot', false, '채널에 이미 예약된 날짜 확인 중');
+    if (ch().snapshot_age_min === null || ch().snapshot_age_min > 1)
+      throw new Error('채널 일정을 읽지 못했습니다. 전용 Chrome 창에서 이 채널에 로그인한 뒤 [전체에 적용]을 누르세요.');
+  }
+  const t = $('#time').value || ch().default_time;
+  localStorage['interval_' + cur] = $('#interval').value;
+  const p = await api(`/api/${cur}/plan`, {all: true, start: $('#start').value, interval: +$('#interval').value || 1, time: t});
+  $('#planMsg').textContent = `${p.planned}개에 적용: ${p.first || '-'} ~ ${p.last || '-'}, ${t}`;
   await load();
 }
-async function startJob(kind, real) {
-  const r = await api(`/api/${cur}/job`, {kind, real});
-  jobId = r.job; poll();
+async function prepare() {
+  if (pending().some(i => !complete(i))) await job('draft', true, '제목·설명 자동 작성 중');
+  await schedule();
+  show('준비 끝. 목록을 확인하고 [업로드 시작]을 누르세요.', 1);
 }
-function poll() {
-  clearInterval(timer);
-  timer = setInterval(async () => {
-    const r = await api(`/api/job/${jobId}/log`);
-    say(r.text || '(출력 없음)');
-    if (r.status !== 'running') { clearInterval(timer); load(); }
-  }, 2000);
+
+async function flow(fn) {   // 한 번에 한 흐름만
+  if (working) return;
+  working = true; if (S) render();
+  try { await fn(); }
+  catch (e) { show('멈춤: ' + e.message); alert(e.message); }
+  working = false; await load();
 }
-$('#openChrome').onclick = () => guard(async () => { await api('/api/chrome/open', {}); say('전용 Chrome을 열었습니다. 채널에 로그인한 뒤 작업을 시작하세요(비밀번호는 직접 입력).'); });
-load(); setInterval(() => { if (!S?.job) load(); }, 15000);
+async function guard(fn) { try { await fn(); } catch (e) { alert(e.message); } await load(); }
+
+// ---- 파일 넣기 ----
+async function filesFrom(dt) {
+  const entries = [...dt.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return [...dt.files];
+  const out = [];
+  async function walk(e) {
+    if (e.isFile) out.push(await new Promise((ok, no) => e.file(ok, no)));
+    else {
+      const reader = e.createReader();
+      for (;;) {   // 한 번에 100개까지만 주므로 빌 때까지 읽는다
+        const part = await new Promise((ok, no) => reader.readEntries(ok, no));
+        if (!part.length) break;
+        for (const x of part) await walk(x);
+      }
+    }
+  }
+  for (const e of entries) await walk(e);
+  return out;
+}
+function addFiles(files) {
+  const mp4 = files.filter(f => /\.mp4$/i.test(f.name)).sort((a, b) => a.name.localeCompare(b.name, 'ko', {numeric: true}));
+  if (!mp4.length) { $('#dropMsg').textContent = 'mp4 파일이 없습니다.'; return; }
+  if (working || S.job) { alert('다른 작업이 끝난 뒤에 넣어 주세요.'); return; }
+  flow(async () => {
+    const skipped = []; let added = 0;
+    for (const [n, f] of mp4.entries()) {
+      show(`파일 넣는 중 (${n + 1}/${mp4.length}) ${f.name}`, n / mp4.length);
+      const r = await fetch(`/api/${cur}/file?name=${encodeURIComponent(f.name)}`, {method: 'POST', headers: {'X-Console': '1'}, body: f});
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && ['added', 'restored'].includes(j.result)) added++;
+      else skipped.push(`${f.name}: ${j.message || j.detail || r.statusText}`);
+    }
+    $('#dropMsg').textContent = `${added}개 넣었습니다.` + (skipped.length ? `\n넣지 않은 ${skipped.length}개\n- ` + skipped.join('\n- ') : '');
+    await load();
+    await prepare();
+  });
+}
+const zone = $('#drop');
+['dragover', 'drop'].forEach(t => window.addEventListener(t, (e) => e.preventDefault()));   // 빗나가게 놓아도 영상이 열리지 않게
+zone.ondragover = () => zone.classList.add('over');
+zone.ondragleave = () => zone.classList.remove('over');
+zone.ondrop = async (e) => { e.preventDefault(); zone.classList.remove('over'); addFiles(await filesFrom(e.dataTransfer)); };
+zone.onclick = () => $('#pick').click();
+zone.onkeydown = (e) => { if (e.key === 'Enter') $('#pick').click(); };
+$('#pick').onchange = (e) => { addFiles([...e.target.files]); e.target.value = ''; };
+
+// ---- 버튼 ----
+$('#apply').onclick = () => flow(async () => { await schedule(); show('예약 시간을 적용했습니다.', 1); });
+$('#count').oninput = () => { $('#count').dataset.all = ''; render(); };
+$('#openChrome').onclick = () => guard(async () => { await api('/api/chrome/open', {}); await sleep(2000); });
+$('#scan').onclick = () => flow(async () => {
+  const r = await api(`/api/${cur}/scan`, {}); await load();
+  $('#dropMsg').textContent = r.error || `폴더에서 ${r.added}개를 새로 불러왔습니다 (${ch().folder})`;
+  if (r.added) await prepare();
+});
+$('#upload').onclick = () => flow(async () => {
+  const ready = pending().filter(i => complete(i) && i.schedule_date);
+  const pickList = ready.slice(0, +$('#count').value || 0);
+  if (!pickList.length) return;
+  const lines = pickList.map(i => `${i.schedule_date} ${i.schedule_time || ch().default_time}  ${i.title}`).join('\n');
+  if (!confirm(`[${ch().name}] ${pickList.length}개를 실제로 업로드해서 예약합니다.\n\n${lines}\n\n진행할까요?`)) return;
+  const ids = new Set(pickList.map(i => i.id));
+  for (const i of ch().items.filter(i => i.status === 'approved' && !ids.has(i.id))) await api(`/api/item/${i.id}`, {action: 'unapprove'});
+  for (const i of pickList) {
+    try { await api(`/api/item/${i.id}`, {action: 'approve'}); } catch (e) { throw new Error(`${i.name}\n${e.message}`); }
+  }
+  await load(); await ensureChrome();
+  await job('upload', true, '업로드 중');
+  const done = ch().items.filter(i => ids.has(i.id) && i.status === 'scheduled').length;
+  show(done === ids.size ? `완료: ${done}개를 예약했습니다.` : `${ids.size}개 중 ${done}개만 예약됐습니다. [자세히 보기]에서 이유를 확인하세요.`, done / ids.size);
+});
+
+// ---- 이력 ----
+$('#histBtn').onclick = () => guard(async () => {
+  const r = await api(`/api/${cur}/history`);
+  $('#hist').innerHTML = `<p><button id="back">← 돌아가기</button> <b>${esc(ch().name)} 업로드 이력 ${r.rows.length}건</b></p>
+    <table><thead><tr><th>예약(공개) 일시</th><th>제목 / 파일</th><th>영상</th></tr></thead><tbody>
+    ${r.rows.map(x => `<tr><td>${esc(x.scheduled_at || x.note || '기록에 없음')}</td><td>${esc(x.title || '')}<div class="muted">${esc(x.file || '')}</div></td>
+      <td><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.video_id)}</a></td></tr>`).join('')}</tbody></table>`;
+  $('#work').hidden = true; $('#hist').hidden = false;
+  $('#back').onclick = () => { $('#hist').hidden = true; $('#work').hidden = false; };
+});
+
+(async () => {
+  await load();
+  if (S.job) { cur = S.job.channel; await load(); flow(() => follow(S.job.id, '진행 중인 작업')); }   // 새로고침해도 이어서 보여 준다
+  setInterval(() => { if (!working) load(); }, 10000);
+})();
 </script>
 </body>
 </html>

@@ -5,7 +5,7 @@ import sqlite3
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, 'upload_console', 'data')
+DATA = os.environ.get('CONSOLE_DATA') or os.path.join(ROOT, 'upload_console', 'data')  # 환경 변수는 시험용
 DB_PATH = os.path.join(DATA, 'console.db')
 
 SCHEMA = """

@@ -166,6 +166,47 @@ class AppFlowTest(unittest.TestCase):
         os.remove(a['path'])
         self.assertTrue(self.worker.preflight(c, 'senior', todo, set()))            # 파일이 사라짐
 
+    def drop(self, path, name, channel='senior'):
+        with open(path, 'rb') as f:
+            return self.cl.post(f'/api/{channel}/file', params={'name': name}, content=f.read())
+
+    def test_drop_file(self):
+        src = os.path.join(self.tmp, 'src'); os.makedirs(src)
+        x = os.path.join(src, 'x.mp4'); make_video(x, color='yellow')
+        r = self.drop(x, '02-10.mp4').json()
+        self.assertEqual(r['result'], 'added')
+        it = self.items()['02-10.mp4']
+        self.assertEqual(it['status'], 'new')
+        self.assertEqual(it['flags'], [])
+        self.assertTrue(it['path'].startswith(os.path.join(db.DATA, 'inbox', 'senior')))
+        # 같은 영상을 다시 놓아도 늘지 않는다
+        self.assertEqual(self.drop(x, 'other.mp4').json()['result'], 'exists')
+        self.assertEqual(len(self.items()), 1)
+        # 다른 채널 탭에 놓으면 막는다
+        self.assertEqual(self.drop(x, 'x.mp4', 'ai').json()['result'], 'other_channel')
+        # 뺐던 영상은 다시 놓으면 되살아난다
+        self.cl.post(f"/api/item/{it['id']}", json={'action': 'exclude'})
+        self.assertEqual(self.drop(x, '02-10.mp4').json()['result'], 'restored')
+        # 이미 올린 파일 이름, mp4 아닌 파일, 경로가 섞인 이름
+        y = os.path.join(src, 'y.mp4'); make_video(y, color='white')
+        self.assertEqual(self.drop(y, 'old_name.mp4').json()['result'], 'uploaded')
+        self.assertEqual(self.drop(y, 'a.txt').status_code, 422)
+        self.assertEqual(self.drop(y, '..\\..\\evil.mp4').json()['result'], 'added')
+        self.assertIn('evil.mp4', self.items())
+        self.assertEqual([f for f in os.listdir(os.path.join(db.DATA, 'inbox', 'senior')) if f.endswith('.part')], [])
+
+    def test_plan_all_reassigns(self):
+        src = os.path.join(self.tmp, 'src'); os.makedirs(src)
+        for name, color in (('02-10.mp4', 'yellow'), ('02-2.mp4', 'white')):
+            p = os.path.join(src, name); make_video(p, color=color); self.drop(p, name)
+        json.dump({'taken': time.time(), 'videos': []}, open(self.worker.snap_path('senior'), 'w', encoding='utf-8'))
+        self.cl.post('/api/senior/plan', json={'start': '2027-03-01', 'all': True})
+        r = self.cl.post('/api/senior/plan', json={'start': '2027-03-02', 'all': True, 'interval': 2, 'time': '10:30'}).json()
+        self.assertEqual(r['planned'], 2)
+        it = self.items()
+        self.assertEqual((it['02-2.mp4']['schedule_date'], it['02-10.mp4']['schedule_date']), ('2027-03-02', '2027-03-04'))
+        self.assertEqual(it['02-10.mp4']['schedule_time'], '10:30')
+
     def test_foreign_requests_rejected(self):
         from fastapi.testclient import TestClient
         bad = TestClient(self.appmod.app, base_url='http://127.0.0.1:18780', headers={'Origin': 'http://evil.example'})
